@@ -1,0 +1,2 @@
+# Step 03 needs no secrets yet. Later steps copy this file to .dev.vars
+# (which is git-ignored) and fill in real values for local development.
