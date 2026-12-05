@@ -1,0 +1,15 @@
+# Copy this file to .dev.vars (git-ignored) for `npm run dev`, `npm test`,
+# `npm run db:migrate` and `npm run db:seed`.
+#
+# Generate a real secret with:  openssl rand -base64 32
+# In production, set it with:   npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+# Locally the Worker runs on localhost, so the issuer and resource use it too.
+BETTER_AUTH_URL=http://localhost:8787
+# Your Neon DEV branch (step-05-dev): Neon console, Connect, copy the string.
+# In production, set the step-05 branch's string with:
+#   npx wrangler secret put DATABASE_URL
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=require
+# The server the tests use. Each `npm test` creates its own empty database
+# there, migrates it, and drops it at the end. Your dev branch is fine.
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=require
