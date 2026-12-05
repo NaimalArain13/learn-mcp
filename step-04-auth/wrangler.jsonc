@@ -1,0 +1,49 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// One Worker per step, so earlier steps stay live while they are graded.
+	"name": "learn-mcp-step-04",
+	"main": "src/index.ts",
+	// The day this step was created (UTC). No nodejs_compat flag is needed:
+	// Node.js compatibility is on by default from 2026-08-04.
+	"compatibility_date": "2026-12-05",
+	// Logs from `console.log` show up in the Cloudflare dashboard.
+	// Some dependencies import Zod as "zod" and one as "zod/v4". Bundled
+	// separately they become two copies of Zod, and the Worker stops at startup
+	// with "ZodLazy is not a constructor". Pointing "zod/v4" at "zod" gives the
+	// bundle one copy (both names are Zod 4 in the version we pin).
+	"alias": {
+		"zod/v4": "zod"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"vars": {
+		// The public address of this Worker. Better Auth uses it as the OAuth
+		// issuer, and `${BETTER_AUTH_URL}/mcp` is the resource every token is
+		// issued for. .dev.vars overrides it with http://localhost:8787 locally.
+		"BETTER_AUTH_URL": "https://learn-mcp-step-04.naimal-mcp.workers.dev"
+	},
+	// The notes live in Workers KV. Step 04 has its own namespace, so step 03's
+	// notes are never touched. Create it with
+	//   npx wrangler kv namespace create learn-mcp-step-04-notes
+	// and put the id it prints below, keeping the binding name NOTES.
+	"kv_namespaces": [
+		{
+			"binding": "NOTES",
+			"id": "fad754cf64bd43639efbf4820e78d3fd"
+		}
+	],
+	// Better Auth's own tables (users, sessions, companies, members, OAuth
+	// clients, signing keys) live in D1. Only auth data goes here; business data
+	// moves to Neon in step 5. Create it with
+	//   npx wrangler d1 create learn-mcp-step-04-auth
+	// and put the database_id it prints below, keeping the binding name DB.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-04-auth",
+			"database_id": "0ea3505f-825f-43b0-bd2a-b707aa5f674c",
+			"migrations_dir": "migrations"
+		}
+	]
+}
