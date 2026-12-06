@@ -1,6 +1,6 @@
 # Step 10 notes: Skills over MCP
 
-**Live server:** `https://learn-mcp-step-10.naimal-mcp.workers.dev/mcp` (to confirm after the first deploy)
+**Live server:** `https://learn-mcp-step-10.naimal-mcp.workers.dev/mcp` (deployed 2026-12-06; works in Claude)
 
 ## What this step adds
 
@@ -35,7 +35,7 @@ Do this after step 09 is set up, because step 10's Neon branch is made from step
 
 `npm test` builds the widgets, then runs **165 tests** inside the Workers runtime (offline test embedder, no network). Each run creates a shared and a dedicated Postgres database on `TEST_DATABASE_URL`, migrates both and drops them at the end.
 
-Last passed: all 165 in Claude's cloud copy of this step (local Postgres 16 with pgvector), 2026-12-06. **Not yet run against my Neon** `step-08-dev` **branch.**
+Last passed: all 165 in Claude's cloud copy of this step (local Postgres 16 with pgvector), 2026-12-06. On my Neon `step-08-dev` branch (2026-12-06, 19 minutes): 163 of 165 passed, including all 13 skills tests. The 2 that failed are older tests (`auth.test.ts` "answers from the caller's company only" and `company-life.test.ts` "an invited admin may change settings") and failed on the network, not on code. **Re-run of those two files still to do:** `npx vitest run test/auth.test.ts test/tenancy/company-life.test.ts`.
 
 | File | Tests | What they check |
 | --- | --- | --- |
@@ -59,16 +59,20 @@ Last passed: all 165 in Claude's cloud copy of this step (local Postgres 16 with
 | `update_company_playbook` without the admin check | 1 skills test: a member can't change the playbook |
 | Playbook lines written as a plain list, not a quoted JSON block | 1 skills test: the attack line must be inside the data block |
 
-## Client support (to fill in)
+## Client support
 
-Check the [client support matrix](https://modelcontextprotocol.io/extensions/client-matrix) on the day you test, and write what it says here.
+Support status from the [client support matrix](https://modelcontextprotocol.io/extensions/client-matrix) and the step's note: Skills over MCP is a Beta extension; Claude has public beta support (from 24 Nov 2026), ChatGPT has partial support.
 
-| Client | Skills over MCP support (date checked) | What I saw |
-| --- | --- | --- |
-| Claude web | | |
-| Claude Desktop | | |
-| ChatGPT | | |
-| MCP Inspector | | |
+| Client | What I saw (2026-12-06) |
+| --- | --- |
+| Claude (company: ali raza's company, shared, admin) | Saved a playbook with `update_company_playbook` (revision 1). "Prepare last month's sales review": Claude asked to approve `monthly-sales-review` (showing its sha256 version), loaded it, read `references/choosing-screens.md`, and showed the sales charts by month, customer and product. `company-playbook` first failed with "the server has changed it since it was listed" because I had just changed the playbook (new digest), so Claude refused the old version: the approval check working. In a new chat it failed once more with the same message, refreshed, then loaded and answered with my target and sign-off step. When the skill didn't load, Claude used `get_company_playbook` instead (the fallback). |
+| ChatGPT (second company, its own connection) | No skill was loaded (partial support); the tools did the work. Saving the playbook showed ChatGPT's own approval card for `update_company_playbook` (its description: replaces lists, visible to everyone, may need re-approval), then saved it as **revision 1**, so this company's playbook is separate from the Claude company's (which was already at revision 1; a shared row would have become revision 2). "What are our company's sales targets and sign-off steps?" used `get_company_playbook`. "Prepare last month's sales review" called `get_sales_summary` (sales chart widget) and wrote a November 2026 review judged against the PKR 500,000 target (171.7% of target), with leading products. Note: I typed the same target and sign-off step as in Claude, so this run doesn't show a leak test by itself; the automated tests do (`test/skills/skills.test.ts`). |
+
+**Screenshots (ChatGPT):** `chatgpt.png` (sales review), `chatgpt-playbook-approve.png` (approval card), `chatgpt-playbook-saved.png` (saved, revision 1), `chatgpt-playbook.png` (targets and sign-off steps).
+
+**Screenshots (Claude):** `claude.png` (skill loaded), `claude-skill-approval.png` (approval prompt), `claude-review-charts.png` (charts from the review), `claude-playbook-saved.png` (playbook saved, revision 1), `claude-playbook-tool.png` (fallback tool), `claude-playbook-skill.png` (company-playbook loaded after refresh).
+
+**Note:** right after a deploy, the first two `get_company_playbook` calls failed with "Postgres connection error" in `wrangler tail`; table, migration and grants were checked and correct, and a few minutes later the same call worked. A cold Neon branch or new Hyperdrive config is the likely cause (not proven).
 
 ## Prompts to try (as users of two different companies)
 
