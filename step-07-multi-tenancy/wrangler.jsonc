@@ -1,0 +1,93 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// One Worker per step, so earlier steps stay live while they are graded.
+	"name": "learn-mcp-step-07",
+	"main": "src/index.ts",
+	// The day this step was created (UTC). No nodejs_compat flag is needed:
+	// Node.js compatibility is on by default from 2026-08-04 (pg uses it).
+	"compatibility_date": "2026-12-06",
+	// Some dependencies import Zod as "zod" and one as "zod/v4". Bundled
+	// separately they become two copies of Zod, and the Worker stops at startup
+	// with "ZodLazy is not a constructor". Pointing "zod/v4" at "zod" gives the
+	// bundle one copy (both names are Zod 4 in the version we pin).
+	"alias": {
+		"zod/v4": "zod"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"vars": {
+		// The public address of this Worker. Better Auth uses it as the OAuth
+		// issuer, and `${BETTER_AUTH_URL}/mcp` is the resource every token is
+		// issued for. .dev.vars overrides it with http://localhost:8787 locally.
+		"BETTER_AUTH_URL": "https://learn-mcp-step-07.naimal-mcp.workers.dev"
+	},
+	// Secrets (never in this file):
+	//   BETTER_AUTH_SECRET  npx wrangler secret put BETTER_AUTH_SECRET
+	// The Worker has no database connection string at all: it reaches Neon only
+	// through the HYPERDRIVE binding below.
+	//
+	// Better Auth's own tables (users, sessions, companies, members, OAuth
+	// clients, signing keys) live in D1. Only auth data goes here; business data
+	// is in Neon. Step 07 has its own D1 database, so step 06 is never touched.
+	// Create it with
+	//   npx wrangler d1 create learn-mcp-step-07-auth
+	// and put the database_id it prints below, keeping the binding name DB.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-07-auth",
+			"database_id": "0f8380a5-b154-4bff-964b-e0d29326620d",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Hyperdrive: a pool of connections to the Neon step-07 branch, logged in
+	// as the connector role stockroom_app (never the owner). Each config is
+	// created with query caching OFF (the commands are below), and the id each
+	// one prints goes below.
+	//
+	// Why caching off: Hyperdrive's cache keys on the query text and its
+	// parameters. It can't see the company that set_config put in the
+	// transaction, so two companies running the same SELECT could be handed
+	// each other's cached rows (book lesson 19.9).
+	//
+	// Locally, `npm run dev` connects straight to the dev branch instead, using
+	// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE from .dev.vars
+	// (git-ignored), never a connection string in this file.
+	//
+	// Step 07: one Hyperdrive config per tenant database.
+	// - HYPERDRIVE: the SHARED database (neondb on the Neon step-07 branch),
+	//   for every shared-tier company. Create it with
+	//     npx wrangler hyperdrive create learn-mcp-step-07-db --caching-disabled --connection-string="..."
+	// - TENANT_DB_ENTERPRISE: the enterprise company's DEDICATED database
+	//   (stockroom_enterprise on the same branch), also as stockroom_app:
+	//     npx wrangler hyperdrive create learn-mcp-step-07-enterprise --caching-disabled --connection-string="..."
+	//   The tenant table in D1 (migrations/0002) says which company uses it.
+	//   Another dedicated company would get its own TENANT_DB_<NAME> here.
+	// Locally, .dev.vars gives each one a connection string:
+	//   CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+	//   CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_TENANT_DB_ENTERPRISE
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "fe0708b9c0ab4b31959eb28e00846889"
+		},
+		{
+			"binding": "TENANT_DB_ENTERPRISE",
+			"id": "8deb504e61e84abf8e9ae3a3cbd94278"
+		}
+	],
+	// Workers KV: a cache of each company's settings, under keys built by
+	// tenantKey() (org:<orgId>:settings), so companies never share an entry.
+	// The settings themselves live in Neon; KV only saves a database trip.
+	// Create it with
+	//   npx wrangler kv namespace create learn-mcp-step-07-config
+	// and put the id below. Keep the binding name CONFIG (wrangler may offer
+	// another name; the code reads env.CONFIG).
+	"kv_namespaces": [
+		{
+			"binding": "CONFIG",
+			"id": "1ad23591a3e84c1385046e4844acfef2"
+		}
+	]
+}
