@@ -1,0 +1,60 @@
+# Step 08: CI for search by meaning.
+#
+# On every push or pull request that touches step 08, in a fresh Postgres with
+# pgvector (no Neon, no Cloudflare login, no API token):
+#   1. type-check the step;
+#   2. run its tests (npm test) in the Workers runtime;
+#   3. migrate a database and run the retrieval question set with the offline
+#      test embedder, failing if found-in-top-3, correct abstentions or
+#      product search drop below evals/baseline.json (or false abstentions rise).
+# The real model (bge-m3) is measured by hand with `npm run eval:retrieval`;
+# its numbers are in the step's NOTES.md.
+name: step-08 retrieval
+
+on:
+  push:
+    paths: ["step-08-semantic-search-pgvector/**", ".github/workflows/step-08-retrieval.yml"]
+  pull_request:
+    paths: ["step-08-semantic-search-pgvector/**", ".github/workflows/step-08-retrieval.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-08-semantic-search-pgvector
+    services:
+      postgres:
+        # Postgres 16 with pgvector installed, like Neon.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: retrieval
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_owner" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway CI database values, not secrets. The tests create and drop
+      # their own databases on this server; the eval rolls everything back.
+      TEST_DATABASE_URL: postgresql://ci_owner:ci_password@localhost:5432/retrieval
+      DATABASE_URL: postgresql://ci_owner:ci_password@localhost:5432/retrieval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
+      - run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Migrate the eval database
+        run: node scripts/migrate.ts
+      - name: Retrieval question set (test embedder, fails on a drop)
+        run: npm run eval:retrieval:ci

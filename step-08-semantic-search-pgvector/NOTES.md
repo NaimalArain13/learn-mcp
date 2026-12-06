@@ -33,7 +33,7 @@
 
 `npm test` runs **126 tests** inside the Workers runtime, with the offline test embedder (`EMBEDDER=test`, remote bindings off), so they need no network and no Cloudflare login. As in step 07, each run creates a shared and a dedicated Postgres database on `TEST_DATABASE_URL`, migrates both (now with pgvector), and drops them at the end.
 
-Last passed: all 126 in Claude's cloud copy of this step (local Postgres 16 with pgvector 0.6), 2026-12-06, and again with a superuser owner as CI uses. **Not yet run on my Neon** `step-08-dev` **branch.**
+Last passed: on my Neon `step-08-dev` branch (2026-12-06), all 126. (Also in Claude's cloud copy with local Postgres 16 and pgvector, and with a superuser owner as CI uses.)
 
 | File | Tests | What they check |
 | --- | --- | --- |
@@ -63,9 +63,22 @@ With the **test embedder** (what CI checks, `evals/baseline.json`), threshold 0.
 
 The test embedder only matches shared words, so it misses "opened a packet of rice ... send it back" (the rule says "Opened food items cannot be returned") and "something to make roti with". That is exactly the gap bge-m3 should close.
 
-With **bge-m3** (`npm run eval:retrieval`, to fill in): found in the top three __/10, abstained correctly __/2, false abstentions __, products meaning only __/8, hybrid __/8. Threshold chosen: __ (from the sweep; the starting value in `src/policies.ts` is 0.50 for policies and 0.45 for products). After choosing, run `npm run eval:retrieval -- --update-baseline` once so the baseline records bge-m3 too.
+With **bge-m3** (`npm run eval:retrieval` on `step-08-dev`, 2026-12-06): found in the top three **10/10**, abstained correctly **2/2**, false abstentions **0**, at the chosen threshold. Products (threshold 0.45): meaning only **5/8**, hybrid **8/8**. The three code questions (`RIC-SEL-05K`, `PUL-MUN-01K`, `BEV-GRT-100`) all abstained by meaning and were all found by hybrid; the four meaning questions came first in both modes, and "insulated boxes for keeping vaccines cold" abstained in both.
 
-**Hybrid search:** kept, because codes like `RIC-SEL-05K` are found by words and not by meaning (0/3 versus 3/3 on the test embedder; to confirm with bge-m3). Only codes are searched by words, because a word match has no threshold: "keeping vaccines cold" would otherwise match any description containing "keep" and could never abstain.
+Threshold sweep for policies:
+
+| Threshold | Found in top 3 | Abstained correctly | False abstentions |
+| --- | --- | --- | --- |
+| 0.35 | 10/10 | 0/2 | 0 |
+| 0.40 | 10/10 | 1/2 | 0 |
+| 0.45 to 0.60 | 10/10 | 2/2 | 0 |
+| 0.65 | 8/10 | 2/2 | 2 |
+| 0.70 | 5/10 | 2/2 | 5 |
+| 0.80 | 1/10 | 2/2 | 9 |
+
+**Threshold chosen: 0.50** (the starting value, kept). Every threshold from 0.45 to 0.60 gets all ten answers and both abstentions. Below 0.45 the off-topic questions slip through (a confident wrong answer); above 0.60 real answers start to be refused. More exactly: the closest off-topic passage scored 0.441 ("free wifi at the warehouse"), and the lowest expected passage scored 0.624 ("biggest discount a manager can sign off on", discounts line 4). Any threshold between those two works; 0.50 is 0.06 above the off-topic score and 0.12 below the weakest right answer, leaning towards answering because every expected rule is well clear of it. With only twelve questions the band is a rough guide, so new questions go into `evals/retrieval.json` before the threshold is moved again.
+
+**Hybrid search:** kept, because codes like `RIC-SEL-05K` are found by words and not by meaning (0/3 by meaning, 3/3 hybrid, with both the test embedder and bge-m3). Only codes are searched by words, because a word match has no threshold: "keeping vaccines cold" would otherwise match any description containing "keep" and could never abstain.
 
 ## Indexes, EXPLAIN and cost
 
@@ -83,13 +96,19 @@ Prompts to try (Claude as the shared company's admin, ChatGPT as Lahore Mega Ret
 4. "Do we sell something to make roti with?" and "Do you have RIC-SEL-05K?"
 5. As an admin: "Add a delivery terms policy: 1. We deliver in Lahore within two working days. 2. ..." then ask a delivery question.
 
+Claude is connected as Ali Raza (admin of **ali raza 8's company**, shared tier, `shared-company` policies); ChatGPT as Rehman (admin of **Rehman step 8's company**, meant to be the dedicated tier with the `lahore-mega-retail` policies).
+
 | Screenshot | What it shows |
 | --- | --- |
-| `claude.png` | |
-| `chatgpt.png` | |
+| `claude.png` | Claude: "Can I give a 15% discount to a big customer?" No: 5% on their own, up to 10% with the sales manager's approval, never above 10%, citing discounts lines 3, 4 and 5. |
+| `similarity-cited.png` | Claude: "The customer opened a packet of rice and wants to return it." The tool's full result: not abstained, threshold 0.5, returns line 4 (similarity 0.657) first, then lines 7 and 3. |
+| `abstain.png` | Claude: "What is the office wifi password?" The tool returned `abstained: true` with no passages, and Claude said the policies don't cover it and to ask a manager. |
+| `chatgpt.png` | ChatGPT: the same discount question. The search tool failed with the server's "database didn't answer" error, so ChatGPT gave no cited answer. |
+
+**Not working yet in ChatGPT:** the search failed for Rehman's company with the server's database error. I stopped here and did not find the cause (the next check is the error code in `npx wrangler tail`; likely suspects are migration 008 not applied to `stockroom_enterprise`, or the enterprise Hyperdrive still holding the old password). So the "works in ChatGPT" checklist item is not met for this step.
 
 ## Reflection
 
-- **What I learned:**
-- **What was hard, and how I got past it:**
-- **What I will learn next on my own:**
+- **What I learned:** the concepts of search by meaning in this step: embeddings, cosine similarity, the threshold that decides when to abstain, citing the document and line, and hybrid search (meaning plus words for codes like SKUs).
+- **What was hard, and how I got past it:** the setup. Step 4 (the `.dev.vars` file) wasn't clear to me at first, until I copied the step 07 file and changed it line by line. Creating the enterprise Hyperdrive failed with "A Hyperdrive config with the given name already exists" (code 2017), because I had already used `learn-mcp-step-08-db` for the shared database; the enterprise one needed its own name, `learn-mcp-step-08-enterprise`, and because I pasted the connection string in the chat, the `stockroom_app` password had to be changed. I also seeded and embedded both companies into the shared database with the same policies, so they had to be told apart by putting Rehman's company on the dedicated tier with its own policies. Each time I read the error, asked Claude, and fixed one thing at a time. ChatGPT's "database isn't responding" error I left for now.
+- **What I will learn next on my own:** how to build generative UI, where the whole job is done through MCP, by turning the server into an MCP App (step 09).

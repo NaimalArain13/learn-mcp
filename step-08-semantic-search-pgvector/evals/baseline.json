@@ -12,5 +12,19 @@
       "hybrid": 7,
       "questions": 8
     }
+  },
+  "@cf/baai/bge-m3": {
+    "policies": {
+      "found_in_top3": 10,
+      "answerable": 10,
+      "abstained_correctly": 2,
+      "should_abstain": 2,
+      "false_abstentions": 0
+    },
+    "products": {
+      "meaning_only": 5,
+      "hybrid": 8,
+      "questions": 8
+    }
   }
 }
