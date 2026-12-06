@@ -30,6 +30,15 @@
 5. `npx wrangler secret put BETTER_AUTH_SECRET` with a value from `openssl rand -base64 32` (answered **y** to create the Worker, because it wasn't deployed yet). `.dev.vars` has a different secret for local runs and is not committed.
 6. `npm run deploy`
 
+## Tests
+
+`npm test` runs **33 tests**, all passing, inside the Workers runtime, with Better Auth's tables in a test D1 database.
+
+| File | Tests | What they check |
+| --- | --- | --- |
+| `test/auth.test.ts` | 21 | Discovery and the 401 that starts sign-in (5), each user's notes kept to their company and user (3), `list_company_members` for admins only, the company in the token, removal working at once (5), and the CIMD fetcher: https on a public host only, no redirect followed (one test for each of 301, 302, 303, 307, 308), 304 let through (8). |
+| `test/notes.test.ts` | 12 | The notes tools (6), the `note://{id}` resources (3) and the `summarize_notes` prompt (3), now behind sign-in. |
+
 ## Testing the roles
 
 - As admin (my own account) in Claude, `list_company_members` listed only me, as `admin`.

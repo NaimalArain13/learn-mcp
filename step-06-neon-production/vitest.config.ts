@@ -1,0 +1,82 @@
+// Runs the tests inside the real Workers runtime (workerd), using the same
+// wrangler.jsonc as `npm run dev` and `npm run deploy`.
+//
+// The tests use a real Postgres, not a mock, because a mock can't catch a
+// wrong SQL statement. Each run gets its own empty database on the server in
+// TEST_DATABASE_URL (a Neon branch, or a local Postgres): test/global-setup.ts
+// creates it and applies db/migrations/ before the tests, and drops it after.
+//
+// Two logins, like production:
+// - DATABASE_URL is the OWNER role (the one in TEST_DATABASE_URL). Only the
+//   tests' own setup and checks use it.
+// - HYPERDRIVE, the binding the Worker uses, logs in as a throwaway role that
+//   is a member of the connector role stockroom_app (no BYPASSRLS), made by
+//   test/global-setup.ts. So every tool call in the tests meets row-level
+//   security exactly as it does behind the real Hyperdrive.
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(async () => {
+  // Read the D1 migrations in Node.js; test/apply-migrations.ts applies them.
+  const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
+
+  // TEST_DATABASE_URL comes from the environment, or else from .dev.vars.
+  const devVars = path.join(import.meta.dirname, ".dev.vars");
+  if (!process.env.TEST_DATABASE_URL && existsSync(devVars)) process.loadEnvFile(devVars);
+  const server = process.env.TEST_DATABASE_URL;
+  if (!server) {
+    throw new Error("Set TEST_DATABASE_URL in .dev.vars (see .dev.vars.example): the tests need a Postgres server to create their database on.");
+  }
+  // This run's own database, on the same server: same address, new name.
+  const testDb = new URL(server);
+  testDb.pathname = `/learn_mcp_test_${Date.now()}`;
+  process.env.TEST_RUN_DATABASE_URL = testDb.toString();
+
+  // This run's own login for the Worker. Roles belong to the whole server,
+  // so the name is unique per run too; global-setup creates and drops it.
+  const appLogin = new URL(testDb);
+  appLogin.username = `${testDb.pathname.slice(1)}_app`;
+  appLogin.password = randomBytes(24).toString("base64url");
+  process.env.TEST_APP_LOGIN_URL = appLogin.toString();
+  // The binding reads its local connection string from this variable.
+  process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = appLogin.toString();
+
+  return {
+    plugins: [
+      cloudflareTest({
+        wrangler: { configPath: "./wrangler.jsonc" },
+        miniflare: {
+          hyperdrives: { HYPERDRIVE: appLogin.toString() },
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            // The SQL the seed script runs, so tests can give a company the demo data.
+            TEST_SEED_SQL: readFileSync(path.join(import.meta.dirname, "db", "seed", "copy-demo-company.sql"), "utf8"),
+            // Test-only values: a fixed secret, localhost as the issuer and
+            // resource (test requests go to http://localhost), and the OWNER
+            // role on this run's own database, for the tests' own setup and
+            // checks (the Worker's code never reads DATABASE_URL).
+            BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",
+            BETTER_AUTH_URL: "http://localhost",
+            DATABASE_URL: testDb.toString(),
+          },
+        },
+      }),
+    ],
+    test: {
+      globalSetup: ["./test/global-setup.ts"],
+      // One test file at a time: the query check (test/isolation.test.ts)
+      // briefly locks every business table while it switches FORCE off in a
+      // transaction it rolls back, and must not deadlock with another file.
+      fileParallelism: false,
+      setupFiles: ["./test/apply-migrations.ts"],
+      // Generous, because against a remote Neon branch every query is a
+      // round trip across the internet, and the data matrix and the paging
+      // test make a few hundred of them. Locally they take a few seconds.
+      testTimeout: 120_000,
+      hookTimeout: 120_000,
+    },
+  };
+});

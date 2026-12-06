@@ -85,6 +85,14 @@ The test for each feature is who should decide when it is used: the model (tool)
 
 My own view: I agree with every row. get_note looks like a duplicate of the resource, but I'd keep it, because ChatGPT didn't show resources in my test.
 
+## Tests
+
+`npm test` runs **13 tests**, all passing, inside the Workers runtime.
+
+| File | Tests | What they check |
+| --- | --- | --- |
+| `test/notes.test.ts` | 13 | Notes tools (7): tool list and annotations, create/list/get/delete, paging, a missing id lookup, unknown id, bad input, 404 outside `/mcp`. Resources (3): the `note://{id}` template, a new note listed and read back, a clear error for a missing note. The `summarize_notes` prompt (3): listed with its optional tag, the message it builds, a bad tag rejected. |
+
 ## Testing in clients
 
 ChatGPT: the prompt and resources did not show (even after refresh), so I used the tools instead.

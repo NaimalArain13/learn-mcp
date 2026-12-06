@@ -33,6 +33,14 @@ npx @modelcontextprotocol/inspector
 
 Choose **Streamable HTTP**, enter `http://localhost:8787/mcp`, connect, then list and call the tools.
 
+## Tests
+
+`npm test` runs **4 tests**, all passing, inside the Workers runtime (Vitest with `@cloudflare/vitest-plugin`).
+
+| File | Tests | What they check |
+| --- | --- | --- |
+| `test/stateless.test.ts` | 4 | The tool list, 20 concurrent `greet` calls each getting its own name, an unknown time zone returning `isError`, and 404 outside `/mcp`. |
+
 ## Where to run it
 
 I run everything in WSL (bash), from `/mnt/d/Q5/learn-mcp/step-01-hello-world`. Install `node_modules` from WSL, not from Windows, because the local runtime (`workerd`) is a native binary for each platform. Run natively on Windows, `workerd` needs the Microsoft Visual C++ Redistributable (x64), and without it Wrangler fails with `write EOF`.

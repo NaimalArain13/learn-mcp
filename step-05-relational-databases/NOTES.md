@@ -16,6 +16,15 @@
   - `list_company_members` (admins only) is unchanged.
 - **Tests** (37) run in the Workers runtime against a real Postgres database that each run creates on `TEST_DATABASE_URL`, migrates, and drops at the end. No mock, because a mock can't catch a wrong SQL statement.
 
+## Tests
+
+`npm test` runs **37 tests**, all passing, inside the Workers runtime, against a real Postgres database each run creates on `TEST_DATABASE_URL` (my Neon dev branch), migrates and drops.
+
+| File | Tests | What they check |
+| --- | --- | --- |
+| `test/auth.test.ts` | 21 | Sign-in, discovery and the 401, roles and the CIMD fetcher (from step 04), and each company seeing only its own sales. |
+| `test/sales.test.ts` | 16 | The four migrations (1NF to 3NF, no revenue lost, composite foreign keys, CHECK constraints) and the read-only tools: `describe_schema`, all ten questions, periods and limits, `compare_designs`' anomalies, SQL in a field refused. |
+
 ## Tables, rows and keys (with what we created)
 
 - A **table** holds one kind of thing: `customers` holds customers, `orders` holds orders.

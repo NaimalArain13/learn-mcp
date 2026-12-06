@@ -15,6 +15,14 @@
 
 Wrangler is 4.171.0 and `@cloudflare/vitest-plugin` 1.10.3 here (step 01 had 4.169.0 and 1.10.0): the older runtime only supported compatibility dates up to 2026-12-04.
 
+## Tests
+
+`npm test` runs **7 tests**, all passing, inside the Workers runtime.
+
+| File | Tests | What they check |
+| --- | --- | --- |
+| `test/notes.test.ts` | 7 | The tool list and annotations, create/list/get/delete, paging, a note whose id lookup is missing, not-found errors, bad input rejected, and 404 outside `/mcp`. |
+
 ## Why the notes can't live in memory
 
 Cloudflare runs many copies of the Worker, in many places, and any copy may answer the next call. A note kept in a variable exists only in the copy that created it, and is gone when that copy is recycled. KV is shared by every copy. It is eventually consistent: a new note can take up to a minute to show up in other regions, which is fine for notes.

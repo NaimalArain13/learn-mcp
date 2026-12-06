@@ -1,0 +1,374 @@
+// Proof that companies stay apart (book lessons 19.8 to 19.12).
+//
+// 1. The roles: the connector has no BYPASSRLS and can't change the schema.
+// 2. The catalog: every business table has row-level security forced, with
+//    the same company check in USING and WITH CHECK; no TRUNCATE right, no
+//    SECURITY DEFINER function, no view that skips the policies.
+// 3. The data matrix: acting as company B, try every business table and every
+//    tool, and find nothing of company A's, while still finding B's own rows.
+// 4. The query check: every tool query gives the same answer with row-level
+//    security turned OFF, which proves each query filters by company itself.
+//    Row-level security hides a missing org_id filter, so only this check
+//    catches one (see NOTES.md: which check catches which bug).
+import { env } from "cloudflare:workers";
+import { beforeAll, describe, expect, it } from "vitest";
+import { forTenant, withDb, type Db } from "../src/db.js";
+import { FIND_CUSTOMER_SQL, FIND_PRODUCTS_SQL, NEXT_ORDER_REF_SQL, SUMMARY_GROUP_NAMES, getOrder, listOrders, salesSummary } from "../src/orders.js";
+import { COMPARISON_NAMES, QUESTION_NAMES, answerQuestion, compareDesigns } from "../src/sales.js";
+import { asOwner, seedDemoSales, signUpAndConnect, type Connected } from "./helpers.js";
+
+// Every table that holds company rows: any table with an org_id column.
+// Found from the catalog, so a table added later is in the matrix at once.
+async function businessTables(): Promise<string[]> {
+  const rows = await asOwner<{ t: string }>(
+    null,
+    `SELECT table_schema || '.' || table_name AS t
+       FROM information_schema.columns
+      WHERE column_name = 'org_id' AND table_schema IN ('public', 'staging')
+      ORDER BY 1`,
+  );
+  return rows.map((r) => r.t);
+}
+
+/** The tables the connector role may read, from its grants. */
+async function connectorReadable(): Promise<Set<string>> {
+  const rows = await asOwner<{ t: string }>(
+    null,
+    `SELECT table_schema || '.' || table_name AS t FROM information_schema.role_table_grants
+      WHERE grantee = 'stockroom_app' AND privilege_type = 'SELECT'`,
+  );
+  return new Set(rows.map((r) => r.t));
+}
+
+/**
+ * True when the owner role itself has BYPASSRLS (a Neon owner made in the
+ * console may). Then no policy, forced or not, applies to it, so the owner
+ * checks below are skipped and only the connector, the Worker's role, is
+ * tested. The connector checks never skip.
+ */
+async function ownerBypassesRls(): Promise<boolean> {
+  const [row] = await asOwner<{ b: boolean }>(null, "SELECT rolbypassrls OR rolsuper AS b FROM pg_roles WHERE rolname = current_user");
+  return row!.b;
+}
+
+/** Runs `work` as the connector for one company, then rolls everything back. */
+async function asConnectorThenRollBack<T>(orgId: string | null, work: (db: Db) => Promise<T>): Promise<T> {
+  let result: T | undefined;
+  const rollBack = new Error("roll back");
+  await forTenant({ orgId: orgId ?? "" }, async (db) => {
+    // forTenant always sets a company. "No company" is tested by clearing it.
+    if (orgId === null) await db.query("SELECT set_config('app.tenant_id', '', true)");
+    result = await work(db);
+    throw rollBack;
+  }).catch((error) => {
+    if (error !== rollBack) throw error;
+  });
+  return result as T;
+}
+
+describe("1. the roles", () => {
+  it("the connector role stockroom_app has no BYPASSRLS, and isn't a superuser", async () => {
+    const [role] = await asOwner<{ rolbypassrls: boolean; rolsuper: boolean; rolcreaterole: boolean; rolcreatedb: boolean }>(
+      null,
+      "SELECT rolbypassrls, rolsuper, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = 'stockroom_app'",
+    );
+    expect(role).toEqual({ rolbypassrls: false, rolsuper: false, rolcreaterole: false, rolcreatedb: false });
+  });
+
+  it("the Worker really logs in as a member of stockroom_app, with no BYPASSRLS", async () => {
+    const [me] = await forTenant({ orgId: "org_any" }, async (db) =>
+      (
+        await db.query<{ rolbypassrls: boolean; rolsuper: boolean; member: boolean }>(
+          `SELECT rolbypassrls, rolsuper, pg_has_role(current_user, 'stockroom_app', 'USAGE') AS member
+             FROM pg_roles WHERE rolname = current_user`,
+        )
+      ).rows,
+    );
+    expect(me).toEqual({ rolbypassrls: false, rolsuper: false, member: true });
+  });
+
+  it("the connector can't change the schema, read the migration log, or TRUNCATE", async () => {
+    for (const statement of [
+      "CREATE TABLE public.sneaky (id int)",
+      "ALTER TABLE orders DISABLE ROW LEVEL SECURITY",
+      "DROP POLICY tenant_isolation ON orders",
+      "SELECT * FROM schema_migrations",
+      "TRUNCATE order_items",
+      "SELECT * FROM staging.orders_2nf",
+    ]) {
+      await expect(asConnectorThenRollBack("org_any", (db) => db.query(statement)), statement).rejects.toThrow(
+        /permission denied|must be owner/,
+      );
+    }
+  });
+});
+
+describe("2. the catalog", () => {
+  it("forces row-level security on every business table, with one company check for reads and writes", async () => {
+    const tables = await businessTables();
+    expect(tables.length).toBeGreaterThanOrEqual(10);
+    const rows = await asOwner<{ t: string; enabled: boolean; forced: boolean; policies: number; qual: string | null; with_check: string | null; roles: string[] }>(
+      null,
+      `SELECT n.nspname || '.' || c.relname AS t, c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced,
+              count(p.policyname)::int AS policies, min(p.qual) AS qual, min(p.with_check) AS with_check,
+              min(p.roles::text)::text[] AS roles
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         LEFT JOIN pg_policies p ON p.schemaname = n.nspname AND p.tablename = c.relname
+        WHERE n.nspname || '.' || c.relname = ANY ($1::text[])
+        GROUP BY 1, 2, 3`,
+      [tables],
+    );
+    expect(rows).toHaveLength(tables.length);
+    const check = "(org_id = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))";
+    for (const row of rows) {
+      expect({ ...row, t: row.t }).toEqual({ t: row.t, enabled: true, forced: true, policies: 1, qual: check, with_check: check, roles: ["public"] });
+    }
+  });
+
+  it("gives no role TRUNCATE on any table", async () => {
+    const rows = await asOwner<{ t: string; grantee: string }>(
+      null,
+      `SELECT n.nspname || '.' || c.relname AS t, a.grantee::regrole::text AS grantee
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace,
+              aclexplode(c.relacl) a
+        WHERE n.nspname IN ('public', 'staging') AND c.relkind = 'r' AND a.privilege_type = 'TRUNCATE'`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("has no SECURITY DEFINER function, and no view the connector reads that skips the policies", async () => {
+    const definers = await asOwner(
+      null,
+      `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname IN ('public', 'staging') AND p.prosecdef`,
+    );
+    expect(definers).toEqual([]);
+    // A view runs with its OWNER's rights unless it is security_invoker, and a
+    // materialized view is a copy with no policies at all.
+    const views = await asOwner(
+      null,
+      `SELECT n.nspname || '.' || c.relname AS v, c.relkind
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname IN ('public', 'staging')
+          AND (c.relkind = 'm' OR (c.relkind = 'v' AND NOT coalesce('security_invoker=true' = ANY (c.reloptions), false)))
+          AND has_table_privilege('stockroom_app', c.oid, 'SELECT')`,
+    );
+    expect(views).toEqual([]);
+  });
+});
+
+// Two companies with the same demo data, plus one marked row each, so a leak
+// of A's rows into B's answers shows up by name.
+const A_MARK = { customer: "Alpha Marker Traders", email: "alpha@marker.test", ref: "SR-990001" };
+const B_MARK = { customer: "Bravo Marker Traders", email: "bravo@marker.test", ref: "SR-990002" };
+
+async function addMarker(orgId: string, mark: typeof A_MARK): Promise<void> {
+  await asOwner(
+    orgId,
+    `WITH c AS (INSERT INTO customers (org_id, name, email, city) VALUES ($1, $2, $3, 'Quetta') RETURNING customer_id),
+          o AS (INSERT INTO orders (org_id, order_ref, customer_id, ordered_on) SELECT $1, $4, customer_id, '2026-11-15' FROM c RETURNING order_id)
+     INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price)
+     SELECT $1, o.order_id, p.product_id, 7, 1234.00 FROM o, products p WHERE p.org_id = $1 AND p.name = 'Cooking Oil 5L'`,
+    [orgId, mark.customer, mark.email, mark.ref],
+  );
+}
+
+describe("3. the data matrix: company B against everything of company A's", () => {
+  let a: Connected;
+  let b: Connected;
+  beforeAll(async () => {
+    a = await signUpAndConnect("Alpha");
+    b = await signUpAndConnect("Bravo");
+    await seedDemoSales(a.orgId);
+    await seedDemoSales(b.orgId);
+    await addMarker(a.orgId, A_MARK);
+    await addMarker(b.orgId, B_MARK);
+  });
+
+  it("reads: as B, every table shows rows, and none of them is another company's", async () => {
+    const readable = await connectorReadable();
+    const ownerExempt = await ownerBypassesRls();
+    for (const table of await businessTables()) {
+      // As the connector where it has SELECT, and as the owner on every table
+      // (row-level security is forced on the owner too).
+      const counts = await asOwner<{ mine: number; others: number }>(
+        b.orgId,
+        `SELECT count(*) FILTER (WHERE org_id = $1)::int AS mine, count(*) FILTER (WHERE org_id <> $1)::int AS others FROM ${table}`,
+        [b.orgId],
+      );
+      if (!ownerExempt) expect(counts[0], `owner as B on ${table}`).toEqual({ mine: expect.any(Number), others: 0 });
+      if (readable.has(table)) {
+        const viaConnector = await asConnectorThenRollBack(b.orgId, async (db) =>
+          (await db.query(`SELECT count(*) FILTER (WHERE org_id <> $1)::int AS others, count(*)::int AS rows FROM ${table}`, [b.orgId])).rows[0],
+        );
+        expect(viaConnector.others, `connector as B on ${table}`).toBe(0);
+        expect(viaConnector.rows, `connector as B on ${table} sees its own rows`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("reads with no company set see nothing at all (failing closed)", async () => {
+    const readable = await connectorReadable();
+    const ownerExempt = await ownerBypassesRls();
+    for (const table of await businessTables()) {
+      const [owner] = await asOwner<{ n: number }>(null, `SELECT count(*)::int AS n FROM ${table}`);
+      if (!ownerExempt) expect(owner!.n, `owner, no company, ${table}`).toBe(0);
+      if (readable.has(table)) {
+        const n = await asConnectorThenRollBack(null, async (db) => (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)).rows[0]!.n);
+        expect(n, `connector, no company, ${table}`).toBe(0);
+      }
+    }
+  });
+
+  it("updates and deletes: as B, A's rows can't be touched", async () => {
+    for (const table of ["public.customers", "public.categories", "public.products", "public.orders", "public.order_items"]) {
+      const touched = await asConnectorThenRollBack(b.orgId, async (db) => {
+        const updated = await db.query(`UPDATE ${table} SET org_id = org_id WHERE org_id = $1`, [a.orgId]);
+        const deleted = await db.query(`DELETE FROM ${table} WHERE org_id = $1`, [a.orgId]);
+        return (updated.rowCount ?? 0) + (deleted.rowCount ?? 0);
+      });
+      expect(touched, table).toBe(0);
+    }
+  });
+
+  it("inserts: as B, no row can be written for A (WITH CHECK)", async () => {
+    // Real ids of A's rows, read as A, so the only thing that can refuse the
+    // insert is the policy (foreign keys and unique keys would accept it).
+    const [ids] = await asOwner<{ category_id: string; customer_id: string; order_id: string; product_id: string }>(
+      a.orgId,
+      `SELECT (SELECT category_id FROM categories WHERE org_id = $1 LIMIT 1)::text AS category_id,
+              (SELECT customer_id FROM customers WHERE org_id = $1 LIMIT 1)::text AS customer_id,
+              (SELECT order_id FROM orders WHERE org_id = $1 AND order_ref = $2)::text AS order_id,
+              (SELECT product_id FROM products WHERE org_id = $1 AND name = 'Basmati Rice 5kg')::text AS product_id`,
+      [a.orgId, A_MARK.ref],
+    );
+    const probes: Record<string, [string, unknown[]]> = {
+      "public.categories": ["INSERT INTO categories (org_id, name) VALUES ($1, 'Probe category')", [a.orgId]],
+      "public.customers": ["INSERT INTO customers (org_id, name, email, city) VALUES ($1, 'Probe', 'probe@matrix.test', 'X')", [a.orgId]],
+      "public.products": ["INSERT INTO products (org_id, category_id, name, list_price) VALUES ($1, $2, 'Probe product', 1)", [a.orgId, ids!.category_id]],
+      "public.orders": ["INSERT INTO orders (org_id, order_ref, customer_id, ordered_on) VALUES ($1, 'SR-990099', $2, '2026-12-01')", [a.orgId, ids!.customer_id]],
+      "public.order_items": ["INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES ($1, $2, $3, 1, 1)", [a.orgId, ids!.order_id, ids!.product_id]],
+    };
+    // Every table the connector may write has a probe: a new table needs one.
+    const writable = await asOwner<{ t: string }>(
+      null,
+      `SELECT DISTINCT table_schema || '.' || table_name AS t FROM information_schema.role_table_grants
+        WHERE grantee = 'stockroom_app' AND privilege_type IN ('INSERT', 'UPDATE') ORDER BY 1`,
+    );
+    expect(writable.map((w) => w.t)).toEqual(Object.keys(probes).sort());
+    for (const [table, [statement, params]] of Object.entries(probes)) {
+      await expect(asConnectorThenRollBack(b.orgId, (db) => db.query(statement, params)), table).rejects.toThrow(/row-level security policy/);
+      // The same insert as A itself is accepted: the probe is valid, only the company is wrong.
+      await expect(asConnectorThenRollBack(a.orgId, (db) => db.query(statement, params)), `${table} as A`).resolves.toBeDefined();
+    }
+  });
+
+  it("every tool, called by B, shows B's marker and never A's", async () => {
+    // Each call, and whether B's own marker must be in its answer (the
+    // positive control: a tool that ran as nobody would pass the "never A's"
+    // check by returning nothing, so where B's marker can show up, it must).
+    const own = (args: Record<string, unknown>) => ({ args, own: true });
+    const any = (args: Record<string, unknown>) => ({ args, own: false });
+    const calls: Record<string, { args: Record<string, unknown>; own: boolean }[]> = {
+      describe_schema: [any({})],
+      answer_business_question: QUESTION_NAMES.map((question) => (question === "best_customers" ? own({ question, limit: 50 }) : any({ question, limit: 50 }))),
+      compare_designs: COMPARISON_NAMES.map((question) => (question === "customer_cities" ? own({ question }) : any({ question }))),
+      list_orders: [any({ limit: 50 }), own({ customer: "marker", limit: 50 }), own({ product: "oil", from: "2026-11-15", to: "2026-11-15", limit: 50 })],
+      get_order: [own({ order_ref: B_MARK.ref }), any({ order_ref: A_MARK.ref })],
+      get_sales_summary: SUMMARY_GROUP_NAMES.map((by) => (by === "customer" ? own({ by, limit: 50 }) : any({ by, limit: 50 }))),
+      create_order: [any({ customer: A_MARK.email, items: [{ product: "Cooking Oil 5L", quantity: 1 }] })],
+      list_company_members: [any({})],
+    };
+    // Every tool is in the matrix: a tool added later fails here until it is.
+    const { result } = await b.rpc("tools/list");
+    expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual(Object.keys(calls).sort());
+
+    for (const [tool, list] of Object.entries(calls)) {
+      for (const { args, own: mustShowOwn } of list) {
+        const label = `${tool} ${JSON.stringify(args)}`;
+        // Leave out what the caller typed: a tool may echo its own input
+        // ("No customer alpha@... in your company"), which leaks nothing.
+        let answer = JSON.stringify(await b.call(tool, args));
+        for (const typed of JSON.stringify(args).match(/"[^"]*"/g) ?? []) answer = answer.replaceAll(typed.slice(1, -1), "");
+        expect(answer, label).not.toContain("Alpha Marker");
+        expect(answer, label).not.toContain(A_MARK.email);
+        expect(answer, label).not.toContain(a.email);
+        if (mustShowOwn) expect(answer, `${label} must show B's own rows`).toContain("Bravo Marker Traders");
+      }
+    }
+  });
+
+  it("'not found' is word for word the same for A's order and for one that doesn't exist", async () => {
+    const theirs = await b.call("get_order", { order_ref: A_MARK.ref });
+    const missing = await b.call("get_order", { order_ref: "SR-990077" });
+    expect(theirs.isError).toBe(true);
+    expect(theirs.content[0].text.replace(A_MARK.ref, "X")).toBe(missing.content[0].text.replace("SR-990077", "X"));
+    const theirCustomer = await b.call("create_order", { customer: A_MARK.email, items: [{ product: "Cooking Oil 5L", quantity: 1 }] });
+    const noCustomer = await b.call("create_order", { customer: "ghost@marker.test", items: [{ product: "Cooking Oil 5L", quantity: 1 }] });
+    expect(theirCustomer.content[0].text.replace(A_MARK.email, "X")).toBe(noCustomer.content[0].text.replace("ghost@marker.test", "X"));
+  });
+
+  it("B's new orders are numbered from B's own orders, not A's", async () => {
+    const created = await b.call("create_order", { customer: B_MARK.email, items: [{ product: "Cooking Oil 5L", quantity: 1 }] });
+    expect(created.structuredContent.order.order_ref).toBe("SR-990003");
+    const aNext = await a.call("create_order", { customer: A_MARK.email, items: [{ product: "Cooking Oil 5L", quantity: 1 }] });
+    expect(aNext.structuredContent.order.order_ref).toBe("SR-990002");
+  });
+});
+
+describe("4. the query check: every tool query filters by company by itself", () => {
+  let a: Connected;
+  let b: Connected;
+  beforeAll(async () => {
+    a = await signUpAndConnect("Alpha2");
+    b = await signUpAndConnect("Bravo2");
+    await seedDemoSales(a.orgId);
+    await seedDemoSales(b.orgId);
+    await addMarker(a.orgId, { ...A_MARK, email: "alpha2@marker.test" });
+  });
+
+  /** Every data function the tools call, as B, on a given connection. */
+  async function everyQuery(db: Db, orgId: string) {
+    const out: Record<string, unknown> = {};
+    for (const q of QUESTION_NAMES) out[`question:${q}`] = await answerQuestion(db, orgId, q, { from: null, to: null }, 50);
+    for (const q of COMPARISON_NAMES) out[`compare:${q}`] = await compareDesigns(db, orgId, q);
+    for (const by of SUMMARY_GROUP_NAMES) out[`summary:${by}`] = await salesSummary(db, orgId, by, { from: null, to: null }, 50);
+    out["list_orders"] = await listOrders(db, orgId, { from: null, to: null, customer: null, product: null }, null, 50);
+    out["list_orders:filtered"] = await listOrders(db, orgId, { from: "2026-11-01", to: null, customer: "marker", product: "oil" }, null, 50);
+    out["get_order:A's ref"] = await getOrder(db, orgId, A_MARK.ref);
+    out["create_order:find A's customer"] = (await db.query(FIND_CUSTOMER_SQL, [orgId, "alpha2@marker.test"])).rows;
+    out["create_order:find products"] = (await db.query(FIND_PRODUCTS_SQL, [orgId, ["cooking oil 5l"]])).rows.length;
+    out["create_order:next ref"] = (await db.query(NEXT_ORDER_REF_SQL, [orgId])).rows;
+    return out;
+  }
+
+  it("gives the same answers with row-level security switched off", async () => {
+    // With the policies on: the normal way, as the connector, for B.
+    const withRls = await asConnectorThenRollBack(b.orgId, (db) => everyQuery(db, b.orgId));
+
+    // With the policies off: as the owner, in a transaction that switches
+    // FORCE off (so the table owner skips the policies), sets no company, and
+    // is rolled back at the end, so nothing changes for anyone else. If a
+    // query lost its org_id filter, A's rows would now pour in.
+    const tables = await businessTables();
+    const withoutRls = await withDb(env.DATABASE_URL, async (db) => {
+      await db.query("BEGIN");
+      try {
+        for (const t of tables) await db.query(`ALTER TABLE ${t} NO FORCE ROW LEVEL SECURITY`);
+        // Make sure the policies really are off for this connection: with no
+        // company set, a policy would hide every row.
+        const [seen] = (await db.query<{ n: number }>("SELECT count(DISTINCT org_id)::int AS n FROM orders")).rows;
+        expect(seen!.n).toBeGreaterThan(1);
+        return await everyQuery(db, b.orgId);
+      } finally {
+        await db.query("ROLLBACK");
+      }
+    });
+
+    for (const key of Object.keys(withRls)) {
+      expect(withoutRls[key], key).toEqual(withRls[key]);
+    }
+  });
+});
