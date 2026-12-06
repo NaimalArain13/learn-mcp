@@ -1,6 +1,6 @@
 # Step 09 notes: generative UI with MCP Apps
 
-**Live server:** `https://learn-mcp-step-09.naimal-mcp.workers.dev/mcp` (to confirm after the first deploy)
+**Live server:** `https://learn-mcp-step-09.naimal-mcp.workers.dev/mcp` (deployed 2026-12-06)
 
 ## What this step adds
 
@@ -35,7 +35,7 @@ Do this after step 08 is set up, because step 09's Neon branches are made from s
 
 `npm test` builds the widgets, then runs **152 tests** inside the Workers runtime (offline test embedder, no network). As in step 08, each run creates a shared and a dedicated Postgres database on `TEST_DATABASE_URL`, migrates both and drops them at the end.
 
-Last passed: all 152 in Claude's cloud copy of this step (local Postgres 16 with pgvector), 2026-12-06. **Not yet run against my Neon** `step-08-dev` **branch (step 09 reuses it for tests).**
+Last passed: all 152 in Claude's cloud copy of this step (local Postgres 16 with pgvector), 2026-12-06. On my Neon `step-08-dev` branch (2026-12-06, from WSL): the full run gave **151 of 152**; the one failure was `Connection terminated unexpectedly` (the connection to Neon dropped mid-test, not a wrong answer). Re-running `test/isolation.test.ts` alone gave 13 of 14 twice, each time a different test, each time the same dropped connection, and switching `TEST_DATABASE_URL` from the pooler host to the direct host didn't change it. Every isolation test passed in at least one of these runs, but not all 152 in one run on Neon yet.
 
 | File | Tests | What they check |
 | --- | --- | --- |
@@ -72,21 +72,23 @@ Each page is about 450 KB (about 127 KB gzipped): React, React DOM and the ext-a
 | "I need to put in an order" | `open_order_form`, order form |
 | "Order 3 Cooking Oil 5L for Karachi Foods" | `create_order` directly (all details given), no form |
 
-## Testing in clients (to do)
+## Testing in clients
+
+Tested 2026-12-06 on the deployed server. Claude: Ali Raza's company (shared tier). ChatGPT: Rehman Ali's company (dedicated ENTERPRISE database), seeded with the same demo sales.
 
 | Check | Claude web | Claude Desktop | ChatGPT |
 | --- | --- | --- | --- |
-| Orders table renders, Load more works | | | |
-| Sales chart renders, breakdown buttons work | | | |
-| Order form saves an order | | | |
-| Light and dark theme follow the app | | | |
-| An error (for example a future date) shows in words | | | |
-| Differences noticed | | | |
+| Orders table renders, Load more works | Yes: 20 of 35 November orders, Load more added the rest | Not tested | Yes: ChatGPT asked for all 35 at once, so there was no Load more button |
+| Sales chart renders, breakdown buttons work | Yes: Customer view | Not tested | Yes: Product view, "Show as a table" works |
+| Order form saves an order | Yes: SR-10602 (1 line, 616.00) | Not tested | Yes: SR-10601 (3 lines, 29,238.00) |
+| Light and dark theme follow the app | Not tested (light only) | Not tested | Not tested (light only) |
+| An error (for example a future date) shows in words | Not tested | Not tested | Not tested |
+| Differences noticed | Widget shows inline in the chat. Clicking an order number made the table send "Show me the lines of order SR-10602" to Claude, which answered with get_order. | | Widgets open in a side panel. The order link also sent "Show me the lines of order SR-10601", answered with the order lines. |
+
+Tenant isolation seen in the clients: after saving, Claude's company had 602 orders (SR-10601 and SR-10602 for Clifton Corner Shop) and ChatGPT's company had 601 (SR-10601 for Faisalabad Cash & Carry). Each company numbers its own orders and sees only its own.
+
+Known cosmetic issue: in the chart's Customer and Product views the bar labels overlap when names are long.
+
+Screenshots: `claude.png`, `claude-chart.png`, `claude-order-saved.png`, `claude-app-message.png`, `chatgpt.png`, `chatgpt-chart.png`, `chatgpt-order-saved.png`, `chatgpt-isolation.png`.
 
 Tip: Claude Desktop caches widget pages; after a redeploy, quit it fully and reopen.
-
-## Reflection
-
-- **What I learned:** (in my own words)
-- **What was hard and how I got past it:**
-- **What I will learn next on my own:**

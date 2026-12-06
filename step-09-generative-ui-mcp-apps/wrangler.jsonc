@@ -37,7 +37,7 @@
 		{
 			"binding": "DB",
 			"database_name": "learn-mcp-step-09-auth",
-			"database_id": "REPLACE_WITH_STEP_09_D1_ID",
+			"database_id": "be685b61-9542-42d0-b78e-ded134f67af5",
 			"migrations_dir": "migrations"
 		}
 	],
@@ -70,11 +70,11 @@
 	"hyperdrive": [
 		{
 			"binding": "HYPERDRIVE",
-			"id": "REPLACE_WITH_STEP_09_HYPERDRIVE_ID"
+			"id": "5aec75c4b190401eb07a641165225aae"
 		},
 		{
 			"binding": "TENANT_DB_ENTERPRISE",
-			"id": "REPLACE_WITH_STEP_09_ENTERPRISE_HYPERDRIVE_ID"
+			"id": "859d677bf6d14206a03bdcf03ef02107"
 		}
 	],
 	// Workers AI: the AI binding embeds text with bge-m3 (@cf/baai/bge-m3,
@@ -97,7 +97,7 @@
 	"kv_namespaces": [
 		{
 			"binding": "CONFIG",
-			"id": "REPLACE_WITH_STEP_09_KV_ID"
+			"id": "f179b9b709fb40e3b8b4ef5643f862de"
 		}
 	]
 }
