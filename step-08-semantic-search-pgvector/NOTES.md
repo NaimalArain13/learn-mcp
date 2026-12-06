@@ -6,6 +6,7 @@
 
 - **Migration** `008_search_by_meaning.sql`**:** turns on pgvector and adds `policy_documents` and `policy_passages` (`org_id`, document, line, rule, `embedding vector(1024)`, and the model that made it), with row-level security enabled and forced like every other business table. Products get a stock code (`sku`), a one-sentence `description`, a `description_embedding vector(1024)` and a `search_words` column for search by words. A trigger clears a product's embedding whenever its description changes, so an old vector never describes new text.
 - **Migration** `009_vector_indexes.sql`**:** HNSW indexes for cosine distance on passages and product descriptions (see "Indexes, EXPLAIN and cost").
+- **Migration `010_vector_function_grants.sql`:** gives `stockroom_app` EXECUTE on pgvector's own functions. Found by CI: migration 005 removes EXECUTE from new functions by default, so where the owner itself creates the extension (a superuser in GitHub Actions) every search failed with "permission denied for function vector". On Neon the extension is installed with higher rights, so it already worked there. Fixed in a new migration, because 008 had already run.
 - **Embeddings** (`src/embedding.ts`, `src/ai.ts`): bge-m3 (`@cf/baai/bge-m3`, 1,024 numbers) through the Worker's `AI` binding; the scripts call the same model over the REST API. `checkVectors()` fails loudly unless every vector has 1,024 numbers. A deterministic **test embedder** (word hashing, no network) is used when `EMBEDDER=test`, which only the tests and CI set.
 - **Same model on both sides:** every stored vector records its model, and a search only compares vectors from the model that embedded the question. Vectors from two models are not comparable, even at the same length.
 - **Policies for two companies** in `db/policies/`: `shared-company/` (discount limit 10%) and `lahore-mega-retail/` (limit 15%), each with discounts, returns and credit terms as numbered rules. A citation is the file name and the rule's line in the file.
@@ -38,7 +39,7 @@ Last passed: on my Neon `step-08-dev` branch (2026-12-06), all 126. (Also in Cla
 | File | Tests | What they check |
 | --- | --- | --- |
 | `test/auth.test.ts` | 21 | Sign-in, discovery and the 401, roles, the CIMD fetcher, each company seeing only its own sales, and the sign-in pages (from steps 04 to 07). |
-| `test/sales.test.ts` | 16 | All nine migrations, the 1NF to 3NF data, the read-only tools from step 05, and which tools are read-only or destructive (now 16 tools, `add_policy_document` destructive). |
+| `test/sales.test.ts` | 16 | All ten migrations, the 1NF to 3NF data, the read-only tools from step 05, and which tools are read-only or destructive (now 16 tools, `add_policy_document` destructive). |
 | `test/orders.test.ts` | 15 | `list_orders` paging and filters, `get_order`, `get_sales_summary`, `create_order` (from step 06). |
 | `test/isolation.test.ts` | 14 | Roles, the catalog (now 13 tables with forced RLS, including `policy_documents` and `policy_passages`), the data matrix with every tool (now 16, with a marked policy rule and product per company) and the query check, which now includes both searches. |
 | `test/tenancy/context.test.ts` | 11 | The tenant context, tenant keys, the envelope and the router (from step 07). |

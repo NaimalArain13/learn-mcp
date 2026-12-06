@@ -6,7 +6,7 @@
 BETTER_AUTH_SECRET=replace-with-a-long-random-secret
 # Locally the Worker runs on localhost, so the issuer and resource use it too.
 BETTER_AUTH_URL=http://localhost:8787
-# The OWNER role on your Neon DEV branch (step-09-dev): Neon console, Connect,
+# The OWNER role on your Neon DEV branch (step-08-dev; step 09 reuses it): Neon console, Connect,
 # copy the string. Only the scripts and the tests use it (migrations, seed,
 # setting the connector's password). The Worker never sees it.
 DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require

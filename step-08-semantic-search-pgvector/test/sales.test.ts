@@ -10,7 +10,7 @@ const DEMO = "org_demo_stockroom";
 const sql = asOwner;
 
 describe("the migrations", () => {
-  it("ran all nine, in order, once", async () => {
+  it("ran all ten, in order, once", async () => {
     const rows = await sql<{ filename: string }>(null, "SELECT filename FROM schema_migrations ORDER BY filename");
     expect(rows.map((r) => r.filename)).toEqual([
       "001_staging_flat_sales.sql",
@@ -22,6 +22,7 @@ describe("the migrations", () => {
       "007_company_settings.sql",
       "008_search_by_meaning.sql",
       "009_vector_indexes.sql",
+      "010_vector_function_grants.sql",
     ]);
   });
 
