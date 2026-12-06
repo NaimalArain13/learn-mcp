@@ -22,15 +22,15 @@ Never paste a connection string or password in chat. Keep them in `.dev.vars` an
 4. **Neon, production** (Neon console): create branch `step-07` from `step-06`. On `step-07`, add a database `stockroom_enterprise` (Databases, New database, owner `neondb_owner`). Create `.dev.vars.production` with two lines, the `step-07` owner strings:
 
    `DATABASE_URL=...neondb...` and `TENANT_DATABASE_URL_ENTERPRISE=...` (the same string with `/stockroom_enterprise` as the database).
-    Then `npm run db:migrate:all:production`: `neondb` gets `007`, `stockroom_enterprise` gets `001` to `007`.
+      Then `npm run db:migrate:all:production`: `neondb` gets `007`, `stockroom_enterprise` gets `001` to `007`.
 5. **Neon, dev:** create branch `step-07-dev` from `step-07` (after step 4, so it has both databases).
 6. `.dev.vars`**:** copy `.dev.vars.example`, a new `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), the `step-07-dev` owner strings in `DATABASE_URL`, `TEST_DATABASE_URL` and `TENANT_DATABASE_URL_ENTERPRISE`. Then `npm run db:app-password -- stockroom_enterprise` and put the two strings it prints in the two `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_...` lines.
 7. **Tests:** `npm test` (103 tests, see Tests below).
 8. **Connector password on production, and two Hyperdrive configs:** `npm run db:app-password:production -- stockroom_enterprise` prints two strings (one password covers both databases, because a Neon role belongs to the branch). Then
 
    `npx wrangler hyperdrive create learn-mcp-step-07-db --caching-disabled --connection-string="<the neondb string>"`
-    `npx wrangler hyperdrive create learn-mcp-step-07-enterprise --caching-disabled --connection-string="<the stockroom_enterprise string>"`
-    and put the ids in `wrangler.jsonc` (`REPLACE_WITH_STEP_07_HYPERDRIVE_ID`, `REPLACE_WITH_ENTERPRISE_HYPERDRIVE_ID`).
+      `npx wrangler hyperdrive create learn-mcp-step-07-enterprise --caching-disabled --connection-string="<the stockroom_enterprise string>"`
+      and put the ids in `wrangler.jsonc` (`REPLACE_WITH_STEP_07_HYPERDRIVE_ID`, `REPLACE_WITH_ENTERPRISE_HYPERDRIVE_ID`).
 9. **Deploy:** `npx wrangler secret put BETTER_AUTH_SECRET`, then `npm run deploy`.
 10. **Two companies:**
     - *Shared:* connect from Claude with your usual account (a new D1 means a new company). Find its id with
@@ -80,10 +80,6 @@ Claude is connected as Ali Raza (admin of **Ali Raza's company**, shared tier); 
 | `sending-invite-on-email.png` | ChatGPT asks before calling `invite_member`, because the tool writes (it is not read-only). |
 
 **Not shown in the clients:** accepting the invitation on the deployed server. The invited person signs in on `/accept-invitation`, and that sign-in hit Cloudflare's CPU limit (`Exceeded CPU Limit` in `wrangler tail`): Better Auth checks the password with scrypt, which is slow on purpose, and the free plan gives a request about 10 ms of CPU. Retrying sometimes gets through; the Workers Paid plan's higher limit fixes it. The member, demotion and removal checks are proven by `test/tenancy/company-life.test.ts` instead. On the way, the page refused the invitation while the browser was still signed in as another account ("You are not the recipient of the invitation"), which is the check working; the page now has a "Not you? Sign in as someone else" link (live after the next deploy).
-
-## Practice
-
-*(Your answers:* `Practice: 1 ?, 2 ?, …`*)*
 
 ## Reflection
 

@@ -1,0 +1,31 @@
+{
+  "about": "The fixed retrieval question set (book lesson 19.16). Each policy question names the document and line that must come back in the top three, or \"abstain\". Line numbers are the rule's line in db/policies/<company>/<document>.md. Product questions name the product that must come back in the top three, or \"abstain\". Never edit a question to make a run pass: add questions instead, and say why in NOTES.md.",
+  "policies": {
+    "shared-company": [
+      { "q": "Can I give a 15% discount to a big customer?", "expect": { "document": "discounts", "line": 5 } },
+      { "q": "A brand-new customer wants money off their very first order. Is that allowed?", "expect": { "document": "discounts", "line": 6 } },
+      { "q": "The customer opened a packet of rice and now wants to send it back. Can they?", "expect": { "document": "returns", "line": 4 } },
+      { "q": "How many days does a customer have to pay an invoice when they buy on credit?", "expect": { "document": "credit-terms", "line": 5 } },
+      { "q": "How soon must a customer tell us that the goods arrived spoiled?", "expect": { "document": "returns", "line": 5 } },
+      { "q": "Do we give visitors free wifi at the warehouse?", "expect": "abstain" }
+    ],
+    "lahore-mega-retail": [
+      { "q": "Can I give a 15% discount to a new customer?", "expect": { "document": "discounts", "line": 6 } },
+      { "q": "What is the biggest discount a manager can sign off on?", "expect": { "document": "discounts", "line": 4 } },
+      { "q": "What's our returns rule for opened items?", "expect": { "document": "returns", "line": 4 } },
+      { "q": "When is a credit invoice due?", "expect": { "document": "credit-terms", "line": 5 } },
+      { "q": "How high can a customer's credit limit go once they have paid on time for months?", "expect": { "document": "credit-terms", "line": 4 } },
+      { "q": "What is the office wifi password?", "expect": "abstain" }
+    ]
+  },
+  "products": [
+    { "q": "something to make roti with", "kind": "meaning", "expect": "Chakki Atta 10kg" },
+    { "q": "rice for biryani", "kind": "meaning", "expect": "Basmati Rice 5kg" },
+    { "q": "a quick caffeine boost", "kind": "meaning", "expect": "Instant Coffee 200g" },
+    { "q": "lentils that cook fast without soaking", "kind": "meaning", "expect": "Red Lentils 1kg" },
+    { "q": "RIC-SEL-05K", "kind": "code", "expect": "Sella Rice 5kg" },
+    { "q": "Do you have PUL-MUN-01K in stock?", "kind": "code", "expect": "Mung Beans 1kg" },
+    { "q": "price of BEV-GRT-100", "kind": "code", "expect": "Green Tea 100 bags" },
+    { "q": "insulated boxes for keeping vaccines cold", "kind": "meaning", "expect": "abstain" }
+  ]
+}

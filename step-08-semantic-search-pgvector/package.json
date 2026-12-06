@@ -1,0 +1,46 @@
+{
+  "name": "learn-mcp-step-08",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Step 08 of the learn-mcp bootcamp: search by meaning with pgvector on Neon, answers that cite or abstain, and a retrieval question set in CI.",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.dev.vars node_modules/wrangler/bin/wrangler.js dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "wrangler types && tsc && tsc -p test",
+    "test": "vitest run",
+    "cf-typegen": "wrangler types",
+    "auth:generate": "auth generate --config src/auth.cli.ts --output migrations/0001_better_auth.sql",
+    "db:migrate:local": "wrangler d1 migrations apply learn-mcp-step-08-auth --local",
+    "db:migrate:remote": "wrangler d1 migrations apply learn-mcp-step-08-auth --remote",
+    "db:migrate": "node --env-file-if-exists=.dev.vars scripts/migrate.ts",
+    "db:migrate:all": "node --env-file-if-exists=.dev.vars scripts/migrate-all.ts",
+    "db:migrate:all:production": "node --env-file=.dev.vars.production scripts/migrate-all.ts",
+    "db:seed": "node --env-file-if-exists=.dev.vars scripts/seed-company.ts",
+    "db:seed:production": "node --env-file=.dev.vars.production scripts/seed-company.ts",
+    "db:app-password": "node --env-file-if-exists=.dev.vars scripts/app-password.ts",
+    "db:app-password:production": "node --env-file=.dev.vars.production scripts/app-password.ts",
+    "embed": "node --env-file-if-exists=.dev.vars scripts/embed.ts",
+    "embed:production": "node --env-file=.dev.vars.production scripts/embed.ts",
+    "eval:retrieval": "node --env-file-if-exists=.dev.vars scripts/eval-retrieval.ts --sweep",
+    "eval:retrieval:ci": "node --env-file-if-exists=.dev.vars scripts/eval-retrieval.ts --embedder test --check"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.3",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "auth": "1.7.29",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
+  }
+}

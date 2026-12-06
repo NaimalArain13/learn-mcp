@@ -1,0 +1,16 @@
+{
+  "test-embedder-v1": {
+    "policies": {
+      "found_in_top3": 8,
+      "answerable": 10,
+      "abstained_correctly": 2,
+      "should_abstain": 2,
+      "false_abstentions": 1
+    },
+    "products": {
+      "meaning_only": 4,
+      "hybrid": 7,
+      "questions": 8
+    }
+  }
+}
