@@ -1,12 +1,12 @@
 # Step 08 notes: search by meaning with pgvector
 
-**Live server:** `https://learn-mcp-step-08.naimal-mcp.workers.dev/mcp` (to confirm after the first deploy)
+**Live server:** `https://learn-mcp-step-08.naimal-mcp.workers.dev/mcp` 
 
 ## What this step adds
 
 - **Migration** `008_search_by_meaning.sql`**:** turns on pgvector and adds `policy_documents` and `policy_passages` (`org_id`, document, line, rule, `embedding vector(1024)`, and the model that made it), with row-level security enabled and forced like every other business table. Products get a stock code (`sku`), a one-sentence `description`, a `description_embedding vector(1024)` and a `search_words` column for search by words. A trigger clears a product's embedding whenever its description changes, so an old vector never describes new text.
 - **Migration** `009_vector_indexes.sql`**:** HNSW indexes for cosine distance on passages and product descriptions (see "Indexes, EXPLAIN and cost").
-- **Migration `010_vector_function_grants.sql`:** gives `stockroom_app` EXECUTE on pgvector's own functions. Found by CI: migration 005 removes EXECUTE from new functions by default, so where the owner itself creates the extension (a superuser in GitHub Actions) every search failed with "permission denied for function vector". On Neon the extension is installed with higher rights, so it already worked there. Fixed in a new migration, because 008 had already run.
+- **Migration** `010_vector_function_grants.sql`**:** gives `stockroom_app` EXECUTE on pgvector's own functions. Found by CI: migration 005 removes EXECUTE from new functions by default, so where the owner itself creates the extension (a superuser in GitHub Actions) every search failed with "permission denied for function vector". On Neon the extension is installed with higher rights, so it already worked there. Fixed in a new migration, because 008 had already run.
 - **Embeddings** (`src/embedding.ts`, `src/ai.ts`): bge-m3 (`@cf/baai/bge-m3`, 1,024 numbers) through the Worker's `AI` binding; the scripts call the same model over the REST API. `checkVectors()` fails loudly unless every vector has 1,024 numbers. A deterministic **test embedder** (word hashing, no network) is used when `EMBEDDER=test`, which only the tests and CI set.
 - **Same model on both sides:** every stored vector records its model, and a search only compares vectors from the model that embedded the question. Vectors from two models are not comparable, even at the same length.
 - **Policies for two companies** in `db/policies/`: `shared-company/` (discount limit 10%) and `lahore-mega-retail/` (limit 15%), each with discounts, returns and credit terms as numbered rules. A citation is the file name and the rule's line in the file.

@@ -2,6 +2,10 @@
 
 **Live server:** `https://learn-mcp-step-09.naimal-mcp.workers.dev/mcp` (deployed 2026-12-06)
 
+## Project defence 
+
+[Generative UI MCP App working](https://drive.google.com/file/d/14Si46FJwP5cID-Jx9bu6OWvNa-AlxLIG/view?usp=sharing)
+
 ## What this step adds
 
 - **Three React widgets** in `widgets/`, each a fixed screen the model picks (book lesson 20.10: fixed screens; approved parts come in step 19):
@@ -92,3 +96,4 @@ Known cosmetic issue: in the chart's Customer and Product views the bar labels o
 Screenshots: `claude.png`, `claude-chart.png`, `claude-order-saved.png`, `claude-app-message.png`, `chatgpt.png`, `chatgpt-chart.png`, `chatgpt-order-saved.png`, `chatgpt-isolation.png`.
 
 Tip: Claude Desktop caches widget pages; after a redeploy, quit it fully and reopen.
+

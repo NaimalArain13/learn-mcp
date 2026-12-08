@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Stockroom widget preview (test host)</title>
+    <style>
+      body { font: 14px system-ui, sans-serif; margin: 0; padding: 16px; background: #f0f0ee; color: #191919; }
+      body.dark { background: #0f0f0f; color: #efefef; }
+      header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+      iframe { width: 100%; max-width: 720px; border: 1px solid #ccc; border-radius: 12px; background: transparent; display: block; }
+      #log { max-width: 720px; margin-top: 12px; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Test host</strong>
+      <a href="?widget=orders-table">Orders table</a>
+      <a href="?widget=sales-chart">Sales chart</a>
+      <a href="?widget=order-form">Order form</a>
+      <span>·</span>
+      <a id="theme" href="#">Switch theme</a>
+      <a id="error" href="#">Send an error result</a>
+    </header>
+    <iframe id="app" title="Widget" sandbox="allow-scripts allow-forms"></iframe>
+    <div id="log"></div>
+    <script type="module" src="./host.ts"></script>
+  </body>
+</html>

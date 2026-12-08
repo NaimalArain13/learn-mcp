@@ -82,6 +82,4 @@ Support status from the [client support matrix](https://modelcontextprotocol.io/
 | "What are our sales targets and who signs off a review?" | `company-playbook` (or `get_company_playbook`), with this company's lines only |
 | As an admin: "Add a sign-off step: Finance head approves the review" | `update_company_playbook` after confirming; next time the client asks to approve the changed playbook |
 
-## Project defence
 
-Skipped for now (my choice); this step's checklist item is not met yet.
