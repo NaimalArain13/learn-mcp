@@ -1,6 +1,6 @@
 # Step 12 notes: Background work with Queues
 
-**Live server:** `https://learn-mcp-step-12.naimal-mcp.workers.dev/mcp` (not deployed yet)
+**Live server:** `https://learn-mcp-step-12.naimal-mcp.workers.dev/mcp` (deployed 2026-12-08)
 
 ## What this step adds
 
@@ -35,7 +35,7 @@ Nothing about those steps changes: no password is touched, so their live servers
 
 The script's `--share-shared` mode was tried with stand-in `neonctl` and `wrangler` commands and a local Postgres (it migrated both shared databases and wrote the right ids), not against my real accounts, so read the dry run's plan first. Step 11 must be set up first: the script reads step 11's Hyperdrive id from its `wrangler.jsonc`.
 
-Queues are on the Workers free plan (with a daily limit on operations, plenty for this step; see `docs/costs-and-cleanup.md`). `npm run dev` still points at `step-08-dev`, which doesn't have migration 013, so test imports on the deployed server.
+Queues are on the Workers free plan (with a daily limit on operations, plenty for this step; see `docs/costs-and-cleanup.md`). `npm run dev` still points at `step-08-dev`, which may not have migration 013, so test imports on the deployed server.
 
 ## Where to see the queues
 
@@ -45,7 +45,7 @@ Cloudflare dashboard → **Storage & Databases** → **Queues** (menu names may 
 
 `npm test` builds the widgets, then runs **195 tests** inside the Workers runtime (offline test embedder, no network). Each run creates a shared and a dedicated Postgres database on `TEST_DATABASE_URL`, migrates both and drops them at the end. The queues run locally in the same runtime, with real delivery to the `queue()` handler.
 
-Last passed: all 195 in Claude's cloud copy of this step (local Postgres 16 with pgvector), 2026-12-06. **Not yet run on my Neon `step-08-dev` branch.**
+Last passed: all 195 on my Neon `step-08-dev` branch, 2026-12-08 (the full run passed 194; the larger-import test timed out waiting at 60 s because Neon is slower than a local database, so its wait was raised to 4 minutes and that file then passed 13/13). Also passed in Claude's cloud copy (local Postgres 16 with pgvector), 2026-12-06. I recreated `step-08-dev` from `step-11` on 2026-12-08 after deleting it by mistake; it only holds the test databases.
 
 | File | Tests | What they check |
 | --- | --- | --- |
@@ -80,9 +80,13 @@ Today the CSV travels as text inside the tool call, so it passes through the mod
 
 ## Prompts to try (Claude and ChatGPT, one company each, as an admin)
 
-Sample CSV (paste it into the chat; rows 5 to 7 are bad on purpose):
+Copy each box as it is and paste it into a new chat with the step 12 connector on. Both companies were seeded from the same demo data, so the customer Karachi Foods (`orders@karachifoods.pk`) exists in each. Run them in order: the status prompts need the import from prompt 1.
 
-```csv
+**1. Start an import** (6 rows, 5 orders; the last 3 rows are bad on purpose)
+
+```text
+Import these past orders into my company with bulk_import_orders. Here is the CSV:
+
 order_number,ordered_on,customer,product,quantity,unit_price
 OLD-1,2026-09-01,orders@karachifoods.pk,Cooking Oil 5L,3,
 OLD-1,2026-09-01,orders@karachifoods.pk,Basmati Rice 5kg,2,1450.00
@@ -92,21 +96,69 @@ OLD-4,2026-09-05,nobody@example.com,Cooking Oil 5L,1,
 OLD-5,2026-09-06,orders@karachifoods.pk,Gold Bars,1,
 ```
 
-Use a customer email or name that exists in your own company (`list_orders` shows them).
+Expected: an answer at once with an import id, 6 rows, 5 orders, 1 batch.
 
-| Prompt | Expected |
-| --- | --- |
-| "Import these past orders: (the CSV)" | `bulk_import_orders` answers at once with an import id, 6 rows, 5 orders |
-| "Is my import done?" | `get_import_status`: finished, 3 imported into 2 orders, 3 failed, with a reason each (date, customer, product) |
-| "Which rows failed and how do I fix them?" | The rows and reasons, from the same tool |
-| "Show me my imports." | `get_import_status` without an id: the latest ones |
-| As a member (not admin): "Import this CSV" | 403: only an admin can import orders |
+**2. Check the status** (wait about 10 seconds first)
+
+```text
+Is my order import finished? Use get_import_status and tell me how many rows were imported and how many failed.
+```
+
+Expected: finished, 3 rows imported into 2 orders (OLD-1 and OLD-2), 3 failed.
+
+**3. Failed rows and how to fix them**
+
+```text
+Which rows of my import failed, and what exactly should I change in the CSV to fix each one?
+```
+
+Expected: row 5 (OLD-3) bad date 2026-09-31, row 6 (OLD-4) unknown customer, row 7 (OLD-5) unknown product, each with its reason.
+
+**4. The orders really exist**
+
+```text
+List my orders from 2026-09-01 to 2026-09-03.
+```
+
+Expected: the orders from OLD-1 and OLD-2 (Karachi Foods).
+
+**5. My imports**
+
+```text
+Show me all my recent order imports and their status.
+```
+
+Expected: `get_import_status` without an id lists the latest imports you started.
+
+**6. A bad header is refused before anything is queued**
+
+```text
+Import this CSV with bulk_import_orders:
+
+date,who,item
+2026-09-01,Karachi Foods,Cooking Oil 5L
+```
+
+Expected: an error that names the missing columns (order_number, ordered_on, customer, product, quantity); no import id.
+
+**7. Someone else's import id** (paste a made-up id)
+
+```text
+What is the status of import 11111111-2222-4333-8444-555555555555?
+```
+
+Expected: "No import ... that you started", the same answer you would get for another person's or another company's import.
 
 ## Client support
 
 | Client | What I saw |
 | --- | --- |
-| Claude | Not tested yet. |
-| ChatGPT | Not tested yet. |
+| Claude | Works (Ali Raza's company, shared). The import of the sample CSV finished: 3 of 6 rows into 2 orders (OLD-1, OLD-2), and the 3 bad rows failed with their reasons (31 September, unknown customer `nobody@example.com`, unknown product Gold Bars). Claude didn't re-import, because that would duplicate OLD-1 and OLD-2. "Show me my imports." listed the one import, finished. |
+| ChatGPT | Works (Rehman Ali's company, dedicated database). `bulk_import_orders` answered at once: import id, 5 orders, 6 rows queued, 0 imported so far, and ChatGPT itself spotted the 3 rows likely to fail. "Show me my imports." showed it finished: 3 imported, 3 failed, 2 orders created. The list view has no failure reasons (on purpose, to keep it small); asking for that one import id gives them. |
 
-**Screenshots:** `claude.png` and `chatgpt.png` (an import started and its status with failed rows); add more files if needed.
+**Screenshots (2026-12-08):**
+
+- `claude.png`: the import in Claude, finished, with the 3 failed rows and their reasons.
+- `claude-imports.png`: "Show me my imports." in Claude.
+- `chatgpt.png`: the import in ChatGPT, queued at once with an import id.
+- `chatgpt-imports.png`: "Show me my imports." in ChatGPT, finished with 3 imported, 3 failed, 2 orders.

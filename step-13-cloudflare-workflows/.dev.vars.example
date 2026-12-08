@@ -1,0 +1,40 @@
+# Copy this file to .dev.vars (git-ignored) for `npm run dev`, `npm test`,
+# `npm run db:migrate:all`, `npm run db:seed` and `npm run db:app-password`.
+#
+# Generate a real secret with:  openssl rand -base64 32
+# In production, set it with:   npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+# Locally the Worker runs on localhost, so the issuer and resource use it too.
+BETTER_AUTH_URL=http://localhost:8787
+# The OWNER role on your Neon DEV branch (step-08-dev; steps 09 to 13 reuse it): Neon console, Connect,
+# copy the string. Only the scripts and the tests use it (migrations, seed,
+# setting the connector's password). The Worker never sees it.
+DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+# The OWNER role on the DEDICATED database (stockroom_enterprise) on the same
+# dev branch: the same string as DATABASE_URL with /stockroom_enterprise as
+# the database. `npm run db:migrate:all` migrates every TENANT_DATABASE_URL_*.
+TENANT_DATABASE_URL_ENTERPRISE=postgresql://neondb_owner:PASSWORD@HOST/stockroom_enterprise?sslmode=require
+# The CONNECTOR role (stockroom_app) on the same dev branch, as printed by
+# `npm run db:app-password -- stockroom_enterprise` (one string per database).
+# `npm run dev` gives them to the two Hyperdrive bindings instead of the real
+# Hyperdrive, so locally the Worker logs in as stockroom_app too, exactly
+# like in production.
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://stockroom_app:PASSWORD@HOST/neondb?sslmode=require
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_TENANT_DB_ENTERPRISE=postgresql://stockroom_app:PASSWORD@HOST/stockroom_enterprise?sslmode=require
+# The server the tests use. Each `npm test` creates its own two empty
+# databases there (a shared one and a dedicated one), migrates both, makes a
+# throwaway login role in stockroom_app for the Worker to use, and drops them
+# all at the end. Your dev branch's owner string is fine, but use the DIRECT
+# host (no "-pooler" in it): through Neon's pooler, CREATE/DROP DATABASE and
+# long test runs fail with "Connection terminated unexpectedly".
+TEST_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+# Workers AI, for the SCRIPTS only (`npm run embed`, `npm run eval:retrieval`):
+# they call bge-m3 over Cloudflare's REST API. The Worker never uses these: it
+# has the AI binding. Account id: Cloudflare dashboard, Workers & Pages, right
+# column (or `npx wrangler whoami`). Token: dashboard, My Profile, API Tokens,
+# Create Token, "Workers AI" template (Workers AI: Read only). Deliberately NOT
+# named CLOUDFLARE_API_TOKEN: Wrangler reads that name and would use this
+# narrow token for deploys too. Copy both lines into .dev.vars.production for
+# `npm run embed:production`.
+WORKERS_AI_ACCOUNT_ID=replace-with-your-account-id
+WORKERS_AI_API_TOKEN=replace-with-a-workers-ai-token

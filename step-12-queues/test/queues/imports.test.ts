@@ -61,8 +61,12 @@ async function startDirectImport(user: Connected, csv: string): Promise<{ import
   return { importId, messages: batches.map((rows, i) => ({ kind: "order-import", envelope, import_id: importId, batch: i + 1, rows })) };
 }
 
-/** Polls get_import_status until the import has finished (the real queue runs in the background). */
-async function waitForImport(user: Connected, importId: string, timeoutMs = 60_000): Promise<any> {
+/**
+ * Polls get_import_status until the import has finished (the real queue runs in the background).
+ * Over a real Neon connection each batch can take tens of seconds, and a retried batch waits
+ * 10 s, 20 s, 40 s first, so the wait is generous.
+ */
+async function waitForImport(user: Connected, importId: string, timeoutMs = 240_000): Promise<any> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const res = await user.call("get_import_status", { import_id: importId });
@@ -183,7 +187,7 @@ describe("2. through /mcp and the real queue", () => {
     const { status } = await waitForImport(admin, started.structuredContent.import_id);
     expect(status.rows).toEqual({ total: 120, imported: 120, failed: 0, waiting: 0 });
     expect(status.orders_created).toBe(60);
-  });
+  }, 300_000);
 
   it("refuses a member, and a bad header, before anything is recorded or queued", async () => {
     const before = await count(admin.orgId, "SELECT count(*)::int AS n FROM imports WHERE org_id = $1");
