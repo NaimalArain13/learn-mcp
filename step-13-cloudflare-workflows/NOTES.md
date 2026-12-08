@@ -1,6 +1,6 @@
 # Step 13 notes: Durable jobs with Cloudflare Workflows
 
-**Live server:** `https://learn-mcp-step-13.naimal-mcp.workers.dev/mcp` (not deployed yet)
+**Live server:** `https://learn-mcp-step-13.naimal-mcp.workers.dev/mcp` (deployed 2026-12-08)
 
 ## What this step adds
 
@@ -56,7 +56,7 @@ Cloudflare dashboard → **Compute (Workers)** → **Workflows** (menu names may
 
 `npm test` builds the widgets, then runs **209 tests** inside the Workers runtime (offline test embedder, no network). Each run creates a shared and a dedicated Postgres database on `TEST_DATABASE_URL`, migrates both and drops them at the end. The Workflow runs locally in the same runtime; the tests use Cloudflare's Workflow test APIs (`introspectWorkflow`, `introspectWorkflowInstance`) to make a step fail, time out the approval wait, or deliver an event.
 
-Last passed: all 209 in Claude's cloud copy (local Postgres 16 with pgvector), 2026-12-08. Not yet run on my Neon `step-08-dev` branch.
+Last passed: all 209 on my Neon `step-08-dev` branch, 2026-12-08 (the full run passed 203; 6 tests in four files failed because Neon didn't answer or a call was cut off mid-run. Those four files, 70 tests, then passed on a rerun). Also passed in Claude's cloud copy (local Postgres 16 with pgvector), 2026-12-08.
 
 | File | Tests | What they check |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ The report is one job with ordered steps, a wait for a person and a status to ch
 
 | Client | What I saw |
 | --- | --- |
-| Claude | Not tested yet. |
-| ChatGPT | Not tested yet. |
+| Claude | Tested 2026-12-08 as Ali Raza (shared company, admin). "Build the 2026 year-end sales report": Claude started it, checked until it was ready and showed 548 orders, 11,423 units, Rs 15,490,585, best month June, top products and customers, then asked before publishing. "Is it ready?": waiting for approval. "Looks good, publish it.": approve_report, then published. "Build the 2026 report again." after publishing: a new run (the first was finished, so it wasn't "already running") with the same totals, left unpublished. "Build the 2030 report.": refused, the year hasn't happened yet. |
+| ChatGPT | Not tested for this step (my choice: Claude only). |
 
-**Screenshots:** `claude.png` and `chatgpt.png` (a report started, checked until it finished, and approved); add more files if needed.
+**Screenshots:** `claude.png` (report built, totals, asks before publishing), `claude-report-published.png` (status, then published), `claude-report-again-and-2030.png` (a second 2026 run and the 2030 refusal).
