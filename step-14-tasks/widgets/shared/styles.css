@@ -1,0 +1,79 @@
+/* Shared look for the three widgets. Every colour, font and radius uses the
+   host's own CSS variable first (useHostStyles sets them from the host
+   context), with a fallback for hosts that send none. So the widget matches
+   Claude's or ChatGPT's look, in light and in dark mode. */
+
+:root {
+  color-scheme: light;
+  --w-bg: var(--color-background-primary, #ffffff);
+  --w-bg-soft: var(--color-background-secondary, #f5f5f4);
+  --w-text: var(--color-text-primary, #191919);
+  --w-text-soft: var(--color-text-secondary, #666666);
+  --w-border: var(--color-border-primary, #e2e2e0);
+  --w-danger: var(--color-text-danger, #b42318);
+  --w-danger-bg: var(--color-background-danger, #fdecea);
+  --w-success: var(--color-text-success, #1a7f37);
+  --w-radius: var(--border-radius-md, 8px);
+  --w-font: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  /* The one series colour (a validated blue that keeps 3:1 contrast on both surfaces). */
+  --w-series: #257de0;
+  --w-focus: var(--color-ring-primary, #257de0);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --w-bg: var(--color-background-primary, #191919);
+  --w-bg-soft: var(--color-background-secondary, #262626);
+  --w-text: var(--color-text-primary, #efefef);
+  --w-text-soft: var(--color-text-secondary, #9c9c9c);
+  --w-border: var(--color-border-primary, #3a3a3a);
+  --w-danger: var(--color-text-danger, #ff8a80);
+  --w-danger-bg: var(--color-background-danger, #3b1715);
+  --w-success: var(--color-text-success, #5cc77a);
+  --w-series: #338ced;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body {
+  font-family: var(--w-font);
+  font-size: var(--font-text-md-size, 14px);
+  line-height: 1.45;
+  color: var(--w-text);
+}
+
+.widget { padding: 12px; }
+.widget h2 { font-size: var(--font-heading-sm-size, 15px); margin: 0 0 4px; font-weight: var(--font-weight-semibold, 600); }
+.sub { color: var(--w-text-soft); font-size: var(--font-text-sm-size, 13px); margin: 0 0 10px; }
+.muted { color: var(--w-text-soft); }
+.error { color: var(--w-danger); background: var(--w-danger-bg); padding: 8px 10px; border-radius: var(--w-radius); margin: 8px 0; }
+.success { color: var(--w-success); font-weight: var(--font-weight-semibold, 600); margin: 8px 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+table { width: 100%; border-collapse: collapse; font-size: var(--font-text-sm-size, 13px); }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--w-border); text-align: left; vertical-align: top; }
+th { color: var(--w-text-soft); font-weight: var(--font-weight-medium, 500); }
+.scroll { overflow-x: auto; }
+
+button, select, input {
+  font: inherit;
+  color: var(--w-text);
+  background: var(--w-bg);
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-radius);
+  padding: 5px 10px;
+}
+button { cursor: pointer; background: var(--w-bg-soft); }
+button.primary { background: var(--w-series); border-color: var(--w-series); color: #ffffff; }
+button[aria-pressed="true"] { border-color: var(--w-series); color: var(--w-series); font-weight: var(--font-weight-semibold, 600); }
+button:disabled { opacity: 0.55; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 2px; }
+.link { background: none; border: none; padding: 0; color: var(--w-series); text-decoration: underline; cursor: pointer; }
+
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.actions { margin-top: 10px; }
+label { display: block; font-size: var(--font-text-sm-size, 13px); color: var(--w-text-soft); margin: 8px 0 4px; }
+
+/* Step 14: the TaskStatus progress bar and the report's month bars. */
+.progress { height: 8px; border-radius: 4px; background: var(--w-border, rgba(127, 127, 127, 0.25)); overflow: hidden; margin: 8px 0 4px; }
+.progress-fill { height: 100%; background: var(--w-series); transition: width 0.3s ease; }
+.bar { height: 8px; border-radius: 0 3px 3px 0; background: var(--w-series); min-width: 1px; }
