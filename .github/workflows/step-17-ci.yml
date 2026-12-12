@@ -1,0 +1,60 @@
+# Step 17: CI on every push.
+#
+# On every push or pull request that touches step 17, in a fresh Postgres with pgvector (no Neon, no Cloudflare login,
+# no API key):
+#   1. the architecture check (ARCHITECTURE.md): fails a change that crosses
+#      a boundary, before anything else runs;
+#   2. type-check;
+#   3. every test in the Workers runtime (npm test), which includes the
+#      cross-tenant suite (test/tenancy/cross-tenant.test.ts), the isolation
+#      matrix, the eval set's check against tools/list and the log checks.
+# The model evals (npm run evals) cost money and need the deployed server,
+# so they run by hand, not here.
+name: step-17 tests
+
+on:
+  push:
+    paths: ["step-17-testing-and-observability/**", ".github/workflows/step-17-ci.yml"]
+  pull_request:
+    paths: ["step-17-testing-and-observability/**", ".github/workflows/step-17-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    services:
+      postgres:
+        # Postgres 16 with pgvector installed, like Neon.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: stockroom_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_owner" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway CI database values, not secrets. The tests create and drop
+      # their own databases on this server.
+      TEST_DATABASE_URL: postgresql://ci_owner:ci_password@localhost:5432/stockroom_ci
+      DATABASE_URL: postgresql://ci_owner:ci_password@localhost:5432/stockroom_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+      - run: npm ci
+      - name: Architecture check
+        run: bash scripts/check-architecture.sh
+      - name: Type-check
+        run: npm run typecheck
+      - name: Tests (Workers runtime, cross-tenant suite included)
+        run: npm test
