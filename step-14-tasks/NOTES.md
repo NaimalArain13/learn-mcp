@@ -96,7 +96,3 @@ Last passed: all 230 in Claude's cloud copy (local Postgres 16 with pgvector), 2
 | "check the answer" no longer re-checks that the person is still a member | 1 test: the removed member's task went on instead of being cancelled |
 | The task methods no longer check that the caller started the task | 1 test: an admin colleague could read and touch someone else's task |
 | `tasks/cancel` no longer terminates the Workflow run | 1 test: the run was still going after the cancel |
-
-## Practice questions
-
-(Not answered yet.)

@@ -147,9 +147,6 @@ erDiagram
 6. Production: `DATABASE_URL="<step-05 string>" npm run db:migrate`, `npx wrangler secret put BETTER_AUTH_SECRET`, `npx wrangler secret put DATABASE_URL` (the `step-05` string), `npm run deploy`.
 7. After signing in once: find my company id with `npx wrangler d1 execute learn-mcp-step-05-auth --remote --command "SELECT id, name FROM organization"`, then `DATABASE_URL="<step-05 string>" npm run db:seed -- <id>`.
 
-## Practice questions
-
-Practice: (my answers here, before opening the answers)
 
 ## Reflection
 

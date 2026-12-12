@@ -16,13 +16,13 @@
 
 **Shared resources (proposed by Claude, to confirm).** Like step 16, no D1, no Neon branch and no Hyperdrive config:
 
-- **D1: step 13's** (`learn-mcp-step-13-auth`). **`BETTER_AUTH_SECRET` must be step 13's.**
+- **D1: step 13's** (`learn-mcp-step-13-auth`). `BETTER_AUTH_SECRET` **must be step 13's.**
 - **Shared database: step 08's** `neondb` (+ its `HYPERDRIVE`), **enterprise: step 11's** `stockroom_enterprise` (+ its `TENANT_DB_ENTERPRISE`). That is step 15's pair, so only migration 017 (the audit log, which only adds a table) lands there. Step 16's pair (07/10) would also work and needs no migration at all.
 - Its own KV (`learn-mcp-step-17-config`), queues (`learn-mcp-step-17-order-imports`, `-dlq`, `learn-mcp-step-17-events`, `-events-dlq`) and Workflow (`learn-mcp-step-17-sales-report`). Rate-limit ids 1701 and 1702.
 
 1. `npm install`
 2. `npm run setup:step -- --dry-run --share-d1=13 --share-shared=08 --share-enterprise=11`, read the plan, then run it again without `--dry-run` and answer `y`.
-3. **`.dev.vars`:** already copied from step 16 by Claude. For the evals, add the lines under "Evals" in `.dev.vars.example`: `ANTHROPIC_API_KEY`, `EVAL_MCP_URL` (step 17's `/mcp` URL), and a test account's `EVAL_EMAIL` and `EVAL_PASSWORD` (plus `EVAL_ORG_ID` if that account is in several companies).
+3. `.dev.vars`**:** already copied from step 16 by Claude. For the evals, add the lines under "Evals" in `.dev.vars.example`: `ANTHROPIC_API_KEY`, `EVAL_MCP_URL` (step 17's `/mcp` URL), and a test account's `EVAL_EMAIL` and `EVAL_PASSWORD` (plus `EVAL_ORG_ID` if that account is in several companies).
 4. `npm run check:architecture`, then `npm test` on your Neon dev branch. Update the "Last passed" line under Tests with the result.
 5. `npx wrangler secret put BETTER_AUTH_SECRET` (step 13's value) and `npx wrangler secret put REQUEST_STATE_SECRET` (step 16's or a new one), then `npm run deploy`. Put the live URL at the top of this file.
 6. Connect in Claude and ChatGPT; seed both companies into step 17's databases if they aren't there yet.
@@ -94,7 +94,7 @@ After undoing it: `ARCHITECTURE: all 7 rules hold (R1 to R7).`
 
 `npm test` builds the widgets, then runs **316 tests** in 26 files inside the Workers runtime. Each run creates a shared and a dedicated Postgres database on `TEST_DATABASE_URL`, migrates both and drops them at the end. `npm run check:architecture` is separate (CI runs both).
 
-Last passed: all 316 in Claude's cloud copy (local Postgres 16 with pgvector), 2026-12-12, after the tool-set review. Not yet on Neon with these changes. Earlier, before the review, on my Neon `step-08-dev` branch (2026-12-12): 277 of 277 tests passed in 23 of the 25 files (55 minutes). The other 2 files (40 tests) never started ("Timeout starting cloudflare-pool runner": each file took about 18 seconds to start on my machine), so they didn't run there. I chose to skip re-running them for now.
+Last passed: all 316 in Claude's cloud copy (local Postgres 16 with pgvector), 2026-12-12, after the tool-set review. In GitHub Actions (`.github/workflows/step-17-ci.yml`, fresh Postgres 16 with pgvector), 2026-12-12: green on commit `9597dde` (architecture check, typecheck, `npm test`), runs #1 and #2 in about 4.5 minutes each; screenshot [ci.png](ci.png). Not yet on Neon with these changes. Earlier, before the review, on my Neon `step-08-dev` branch (2026-12-12): 277 of 277 tests passed in 23 of the 25 files (55 minutes). The other 2 files (40 tests) never started ("Timeout starting cloudflare-pool runner": each file took about 18 seconds to start on my machine), so they didn't run there. I chose to skip re-running them for now.
 
 | File | Tests | What they check |
 | --- | --- | --- |
@@ -124,7 +124,3 @@ Last passed: all 316 in Claude's cloud copy (local Postgres 16 with pgvector), 2
 | `test/evals/eval-set.test.ts` | 8 | **Step 17.** The 30-prompt eval set against the real `tools/list`: real tools, arguments and widgets, a read-only connector run, 27 tools covered, Claude API tool definitions; the scoring (pass, alt, wrong tool, wrong arguments, no tool) and the results table. |
 | `test/evals/eval-token.test.ts` | 2 | **Step 17.** The evals' sign-in (`scripts/eval-token.ts`) run against the Worker: it gets a token for the account's company that can list tools and read, and a write tool answers 403 `insufficient_scope`. Added after my first `npm run evals` stopped with "client registration failed (HTTP 400)": the script registered a web client with an `http://127.0.0.1` redirect, which only a native app may use. |
 | `test/architecture/boundaries.test.ts` | 2 | **Step 17**, ARCHITECTURE.md rule R8: no tool's input schema has a company, tenant or user id field (asked of the server's `tools/list`). |
-
-## Practice questions
-
-(Not answered yet.)
