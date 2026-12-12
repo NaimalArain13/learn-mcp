@@ -1,0 +1,12 @@
+# Build output of `npm run build:widgets` (scripts/build-widgets.ts): the
+# widgets as HTML strings. Rebuilt from widgets/ before dev, test and deploy.
+src/widgets.generated.ts
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/
+node_modules/

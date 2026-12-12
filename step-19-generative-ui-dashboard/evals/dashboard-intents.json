@@ -1,0 +1,323 @@
+{
+  "description": "Step 19 eval set: 20 realistic dashboard intents, each with the tool, the period and the widget a good answer starts with (the panels to expect are in each note, checked by hand). scripts/run-evals.ts --set=dashboard-intents runs it (it costs Claude API credit, so it is never run by CI); test/evals/eval-set.test.ts checks it against the real tools/list.",
+  "today": "2026-12-12",
+  "prompts": [
+    {
+      "id": "D01",
+      "persona": "manager",
+      "prompt": "How did we do last quarter?",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "last_quarter"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: kpis first, then trend and/or top_products."
+    },
+    {
+      "id": "D02",
+      "persona": "manager",
+      "prompt": "Show me last quarter's sales forecast.",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "last_quarter"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels must include forecast; kpis is a good first panel."
+    },
+    {
+      "id": "D03",
+      "persona": "manager",
+      "prompt": "Give me a quick overview of this month so far.",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "this_month"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: kpis, trend or recent_orders."
+    },
+    {
+      "id": "D04",
+      "persona": "manager",
+      "prompt": "How are we doing this year compared with before? Headline numbers please.",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "year_to_date"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [
+        "get_sales_summary"
+      ],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: kpis."
+    },
+    {
+      "id": "D05",
+      "persona": "manager",
+      "prompt": "Where are sales heading over the next few months?",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {},
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels must include forecast."
+    },
+    {
+      "id": "D06",
+      "persona": "manager",
+      "prompt": "Which product categories brought in the most money last month?",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "last_month"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [
+        "answer_business_question"
+      ],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: by_category."
+    },
+    {
+      "id": "D07",
+      "persona": "manager",
+      "prompt": "Month-end overview for November 2026: totals, best customers and best products.",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {},
+      "args_present": [
+        "panels",
+        "from",
+        "to"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "from 2026-11-01, to 2026-11-30 (or period last_month); panels kpis, top_customers, top_products."
+    },
+    {
+      "id": "D08",
+      "persona": "manager",
+      "prompt": "Who were our top customers last year?",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "last_year"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [
+        "get_sales_summary"
+      ],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: top_customers."
+    },
+    {
+      "id": "D09",
+      "persona": "staff",
+      "prompt": "What's waiting on me right now?",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {},
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: my_draft, imports, reports."
+    },
+    {
+      "id": "D10",
+      "persona": "staff",
+      "prompt": "Show me my pending imports and my draft order.",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {},
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [
+        "get_import_status",
+        "view_draft"
+      ],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: imports, my_draft (book practice question 6)."
+    },
+    {
+      "id": "D11",
+      "persona": "manager",
+      "prompt": "Dashboard for Q2 2026: revenue trend and latest orders.",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {},
+      "args_present": [
+        "panels",
+        "from",
+        "to"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "from 2026-04-01, to 2026-06-30; panels trend, recent_orders."
+    },
+    {
+      "id": "D12",
+      "persona": "manager",
+      "prompt": "How did last month compare with the month before?",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "last_month"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [
+        "get_sales_summary"
+      ],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: kpis (they carry the previous period)."
+    },
+    {
+      "id": "D13",
+      "persona": "manager",
+      "prompt": "Our sales since the start, all of it, in one screen.",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "all_time"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: kpis, trend."
+    },
+    {
+      "id": "D14",
+      "persona": "manager",
+      "prompt": "Any reports or imports I should know about?",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {},
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [
+        "get_report_status",
+        "get_import_status"
+      ],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: reports, imports."
+    },
+    {
+      "id": "D15",
+      "persona": "manager",
+      "prompt": "Chart revenue by product for 2026.",
+      "expected_tool": "get_sales_summary",
+      "expected_args": {
+        "by": "product"
+      },
+      "args_present": [],
+      "also_acceptable": [
+        "show_sales_dashboard"
+      ],
+      "expected_widget": "ui://stockroom/sales-chart.html",
+      "connector_run": true,
+      "note": "One named breakdown: the plain chart is simpler (the dashboard is an acceptable alternative)."
+    },
+    {
+      "id": "D16",
+      "persona": "staff",
+      "prompt": "List the orders Karachi Foods placed in November.",
+      "expected_tool": "list_orders",
+      "expected_args": {},
+      "args_present": [
+        "customer"
+      ],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/orders-table.html",
+      "connector_run": true
+    },
+    {
+      "id": "D17",
+      "persona": "staff",
+      "prompt": "I need to put in an order.",
+      "expected_tool": "open_order_form",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/order-form.html",
+      "connector_run": true
+    },
+    {
+      "id": "D18",
+      "persona": "staff",
+      "prompt": "What is in my draft order?",
+      "expected_tool": "view_draft",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [
+        "show_sales_dashboard"
+      ],
+      "expected_widget": null,
+      "connector_run": true
+    },
+    {
+      "id": "D19",
+      "persona": "manager",
+      "prompt": "Build a full sales report for January to June 2026.",
+      "expected_tool": "generate_sales_report",
+      "expected_args": {},
+      "args_present": [
+        "from_month",
+        "to_month"
+      ],
+      "also_acceptable": [
+        "start_year_end_report"
+      ],
+      "expected_widget": "ui://stockroom/task-status.html",
+      "connector_run": false
+    },
+    {
+      "id": "D20",
+      "persona": "manager",
+      "prompt": "What's our average order value this quarter?",
+      "expected_tool": "show_sales_dashboard",
+      "expected_args": {
+        "period": "this_quarter"
+      },
+      "args_present": [
+        "panels"
+      ],
+      "also_acceptable": [
+        "answer_business_question"
+      ],
+      "expected_widget": "ui://stockroom/sales-dashboard.html",
+      "connector_run": true,
+      "note": "Panels: kpis."
+    }
+  ]
+}

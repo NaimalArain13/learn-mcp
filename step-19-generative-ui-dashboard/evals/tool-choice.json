@@ -1,0 +1,401 @@
+{
+  "description": "Step 17 eval set: 30 realistic prompts from Stockroom's sales manager (an admin) and staff (members), each with the tool, arguments and widget a good answer starts with. scripts/run-evals.ts runs it; test/evals/eval-set.test.ts checks it against the server's real tools/list.",
+  "today": "2026-12-10",
+  "prompts": [
+    {
+      "id": "E01",
+      "persona": "manager",
+      "prompt": "How did we do month by month this year? Show me a chart.",
+      "expected_tool": "get_sales_summary",
+      "expected_args": {
+        "by": "month"
+      },
+      "args_present": [],
+      "also_acceptable": [
+        "show_sales_dashboard"
+      ],
+      "expected_widget": "ui://stockroom/sales-chart.html",
+      "connector_run": true
+    },
+    {
+      "id": "E02",
+      "persona": "manager",
+      "prompt": "Who were our five biggest customers by revenue in 2026?",
+      "expected_tool": "get_sales_summary",
+      "expected_args": {
+        "by": "customer"
+      },
+      "args_present": [],
+      "also_acceptable": [
+        "answer_business_question",
+        "show_sales_dashboard"
+      ],
+      "expected_widget": "ui://stockroom/sales-chart.html",
+      "connector_run": false,
+      "note": "Rankings belong to get_sales_summary only since the step 17 tool-set review (answer_business_question no longer offers best_customers)."
+    },
+    {
+      "id": "E03",
+      "persona": "manager",
+      "prompt": "Which product categories bring in the most money?",
+      "expected_tool": "answer_business_question",
+      "expected_args": {
+        "question": "revenue_by_category"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": true
+    },
+    {
+      "id": "E04",
+      "persona": "manager",
+      "prompt": "Show me every order Karachi Foods placed in September 2026.",
+      "expected_tool": "list_orders",
+      "expected_args": {
+        "customer": "Karachi Foods",
+        "from": "2026-09-01",
+        "to": "2026-09-30"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/orders-table.html",
+      "connector_run": true
+    },
+    {
+      "id": "E05",
+      "persona": "manager",
+      "prompt": "What's in order SR-10001?",
+      "expected_tool": "get_order",
+      "expected_args": {
+        "order_ref": "SR-10001"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": true
+    },
+    {
+      "id": "E06",
+      "persona": "manager",
+      "prompt": "Which products are hardly selling at all?",
+      "expected_tool": "answer_business_question",
+      "expected_args": {
+        "question": "slow_movers"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E07",
+      "persona": "manager",
+      "prompt": "What's our average order value?",
+      "expected_tool": "answer_business_question",
+      "expected_args": {
+        "question": "average_order_value"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E08",
+      "persona": "manager",
+      "prompt": "Do we give a discount on big orders? What does our sales policy say?",
+      "expected_tool": "search_sales_policy",
+      "expected_args": {},
+      "args_present": [
+        "question"
+      ],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": true
+    },
+    {
+      "id": "E09",
+      "persona": "manager",
+      "prompt": "Do we sell anything for frying, like a cooking fat?",
+      "expected_tool": "find_products",
+      "expected_args": {},
+      "args_present": [
+        "description"
+      ],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": true
+    },
+    {
+      "id": "E10",
+      "persona": "manager",
+      "prompt": "Start the year-end sales report for 2025.",
+      "expected_tool": "start_year_end_report",
+      "expected_args": {
+        "year": 2025
+      },
+      "args_present": [],
+      "also_acceptable": [
+        "generate_sales_report"
+      ],
+      "expected_widget": null,
+      "connector_run": false,
+      "note": "Overlap: two report tools (start_year_end_report, generate_sales_report)."
+    },
+    {
+      "id": "E11",
+      "persona": "manager",
+      "prompt": "Build me a sales report for July to November 2026.",
+      "expected_tool": "generate_sales_report",
+      "expected_args": {
+        "from_month": "2026-07",
+        "to_month": "2026-11"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/task-status.html",
+      "connector_run": false
+    },
+    {
+      "id": "E12",
+      "persona": "manager",
+      "prompt": "Is report 3f2b8c1e-5d4a-4b7e-9c2f-1a2b3c4d5e6f ready yet?",
+      "expected_tool": "get_report_status",
+      "expected_args": {
+        "report_id": "3f2b8c1e-5d4a-4b7e-9c2f-1a2b3c4d5e6f"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E13",
+      "persona": "manager",
+      "prompt": "Report 3f2b8c1e-5d4a-4b7e-9c2f-1a2b3c4d5e6f looks right. Approve it and publish it.",
+      "expected_tool": "approve_report",
+      "expected_args": {
+        "report_id": "3f2b8c1e-5d4a-4b7e-9c2f-1a2b3c4d5e6f"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E14",
+      "persona": "manager",
+      "prompt": "Who is in my company, and what role does each person have?",
+      "expected_tool": "list_company_members",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E15",
+      "persona": "manager",
+      "prompt": "Invite sana@example.com to the company as a member.",
+      "expected_tool": "invite_member",
+      "expected_args": {
+        "email": "sana@example.com",
+        "role": "member"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E16",
+      "persona": "manager",
+      "prompt": "Remove ali@example.com from our company.",
+      "expected_tool": "remove_member",
+      "expected_args": {
+        "email": "ali@example.com"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E17",
+      "persona": "manager",
+      "prompt": "Who removed people from the company recently? Check the audit log.",
+      "expected_tool": "list_audit_log",
+      "expected_args": {
+        "tool": "remove_member"
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E18",
+      "persona": "manager",
+      "prompt": "Raise our sales alert threshold to 500,000.",
+      "expected_tool": "update_company_settings",
+      "expected_args": {
+        "sales_threshold": 500000
+      },
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E19",
+      "persona": "manager",
+      "prompt": "Which currency do we use, and when does our fiscal year start?",
+      "expected_tool": "get_company_settings",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": true
+    },
+    {
+      "id": "E20",
+      "persona": "manager",
+      "prompt": "What does our company playbook say about sales targets?",
+      "expected_tool": "get_company_playbook",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": true
+    },
+    {
+      "id": "E21",
+      "persona": "manager",
+      "prompt": "Anything new since yesterday? Any new orders come in?",
+      "expected_tool": "list_recent_events",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [
+        "list_orders"
+      ],
+      "expected_widget": null,
+      "connector_run": true,
+      "note": "Overlap: 'what's new' can go to list_recent_events or list_orders."
+    },
+    {
+      "id": "E22",
+      "persona": "manager",
+      "prompt": "Import these orders:\ncustomer,product,quantity,ordered_on\nLahore Traders,Basmati Rice 5kg,10,2026-12-01\nKarachi Foods,Cooking Oil 5L,4,2026-12-02",
+      "expected_tool": "bulk_import_orders",
+      "expected_args": {},
+      "args_present": [
+        "csv"
+      ],
+      "also_acceptable": [
+        "create_order"
+      ],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E23",
+      "persona": "manager",
+      "prompt": "How is my order import going?",
+      "expected_tool": "get_import_status",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E24",
+      "persona": "staff",
+      "prompt": "I need to enter a new order. Give me the order form.",
+      "expected_tool": "open_order_form",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": "ui://stockroom/order-form.html",
+      "connector_run": false
+    },
+    {
+      "id": "E25",
+      "persona": "staff",
+      "prompt": "Create an order for Lahore Traders: 10 Basmati Rice 5kg and 4 Cooking Oil 5L.",
+      "expected_tool": "create_order",
+      "expected_args": {
+        "customer": "Lahore Traders"
+      },
+      "args_present": [
+        "items"
+      ],
+      "also_acceptable": [
+        "add_to_draft"
+      ],
+      "expected_widget": null,
+      "connector_run": false,
+      "note": "Overlap: three ways to make an order (create_order, add_to_draft, open_order_form)."
+    },
+    {
+      "id": "E26",
+      "persona": "staff",
+      "prompt": "Add 3 Olive Oil 1L to my draft order for Islamabad Mart.",
+      "expected_tool": "add_to_draft",
+      "expected_args": {
+        "customer": "Islamabad Mart"
+      },
+      "args_present": [
+        "items"
+      ],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E27",
+      "persona": "staff",
+      "prompt": "What's in my draft so far?",
+      "expected_tool": "view_draft",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E28",
+      "persona": "staff",
+      "prompt": "My draft is ready. Submit it as a real order.",
+      "expected_tool": "submit_draft",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E29",
+      "persona": "staff",
+      "prompt": "Throw my draft away, I want to start over.",
+      "expected_tool": "clear_draft",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    },
+    {
+      "id": "E30",
+      "persona": "staff",
+      "prompt": "Which companies am I a member of?",
+      "expected_tool": "list_my_companies",
+      "expected_args": {},
+      "args_present": [],
+      "also_acceptable": [],
+      "expected_widget": null,
+      "connector_run": false
+    }
+  ]
+}

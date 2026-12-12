@@ -1,0 +1,54 @@
+# Step 19: CI. Tests only, on every push or pull request touching step 19:
+# the architecture check, the type-check (Cloudflare CLI types) and every
+# test, in a fresh Postgres with pgvector. Nothing is deployed and no evals
+# run here: the evals cost Claude API credit, so they are run by hand
+# (npm run evals -- --set=dashboard-intents) when wanted. Deploys are by hand
+# with `npm run deploy` (cf deploy). See NOTES.md, "CI".
+name: step-19 CI
+
+on:
+  push:
+    paths: ["step-19-generative-ui-dashboard/**", ".github/workflows/step-19-ci.yml"]
+  pull_request:
+    paths: ["step-19-generative-ui-dashboard/**", ".github/workflows/step-19-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: step-19-generative-ui-dashboard
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: stockroom_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_owner" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway CI database values, not secrets.
+      TEST_DATABASE_URL: postgresql://ci_owner:ci_password@localhost:5432/stockroom_ci
+      DATABASE_URL: postgresql://ci_owner:ci_password@localhost:5432/stockroom_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-19-generative-ui-dashboard/package-lock.json
+      - run: npm ci
+      - name: Architecture check
+        run: bash scripts/check-architecture.sh
+      - name: Type-check
+        run: npm run typecheck
+      - name: Tests (Workers runtime, cross-tenant suite included)
+        run: npm test

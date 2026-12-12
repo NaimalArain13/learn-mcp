@@ -1,0 +1,60 @@
+# Copy this file to .dev.vars (git-ignored) for `npm run dev`, `npm test`,
+# `npm run db:migrate:all`, `npm run db:seed` and `npm run db:app-password`.
+#
+# Generate a real secret with:  openssl rand -base64 32
+# In production, set it with:   npx cf workers secrets update BETTER_AUTH_SECRET (in your own terminal)
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+# Step 16: the HMAC key that seals confirmations (remove_member, clear_draft,
+# add_policy_document, bulk_import_orders, approve_report). At least 32 bytes.
+# Generate:  openssl rand -base64 32
+# Production: npx cf workers secrets update REQUEST_STATE_SECRET (in your own terminal)
+REQUEST_STATE_SECRET=replace-with-another-long-random-secret
+# Locally the Worker runs on localhost, so the issuer and resource use it too.
+# Step 19: `cf dev` (Vite) serves on the port it prints, usually 5173.
+BETTER_AUTH_URL=http://localhost:5173
+# The OWNER role on your Neon DEV branch (step-08-dev; steps 09 to 14 reuse it): Neon console, Connect,
+# copy the string. Only the scripts and the tests use it (migrations, seed,
+# setting the connector's password). The Worker never sees it.
+DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+# The OWNER role on the DEDICATED database (stockroom_enterprise) on the same
+# dev branch: the same string as DATABASE_URL with /stockroom_enterprise as
+# the database. `npm run db:migrate:all` migrates every TENANT_DATABASE_URL_*.
+TENANT_DATABASE_URL_ENTERPRISE=postgresql://neondb_owner:PASSWORD@HOST/stockroom_enterprise?sslmode=require
+# The CONNECTOR role (stockroom_app) on the same dev branch, as printed by
+# `npm run db:app-password -- stockroom_enterprise` (one string per database).
+# `npm run dev` gives them to the two Hyperdrive bindings instead of the real
+# Hyperdrive, so locally the Worker logs in as stockroom_app too, exactly
+# like in production.
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://stockroom_app:PASSWORD@HOST/neondb?sslmode=require
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_TENANT_DB_ENTERPRISE=postgresql://stockroom_app:PASSWORD@HOST/stockroom_enterprise?sslmode=require
+# The server the tests use. Each `npm test` creates its own two empty
+# databases there (a shared one and a dedicated one), migrates both, makes a
+# throwaway login role in stockroom_app for the Worker to use, and drops them
+# all at the end. Your dev branch's owner string is fine, but use the DIRECT
+# host (no "-pooler" in it): through Neon's pooler, CREATE/DROP DATABASE and
+# long test runs fail with "Connection terminated unexpectedly".
+TEST_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+# Workers AI, for the SCRIPTS only (`npm run embed`, `npm run eval:retrieval`):
+# they call bge-m3 over Cloudflare's REST API. The Worker never uses these: it
+# has the AI binding. Account id: Cloudflare dashboard, Workers & Pages, right
+# column (or `npx cf auth whoami`). Token: dashboard, My Profile, API Tokens,
+# Create Token, "Workers AI" template (Workers AI: Read only). Deliberately NOT
+# named CLOUDFLARE_API_TOKEN: Wrangler reads that name and would use this
+# narrow token for deploys too. Copy both lines into .dev.vars.production for
+# `npm run embed:production`.
+WORKERS_AI_ACCOUNT_ID=replace-with-your-account-id
+WORKERS_AI_API_TOKEN=replace-with-a-workers-ai-token
+# Evals (step 17, `npm run evals`). Step 19: no staging; they cost API credit, so run them only by hand.
+# The Claude API key: from the Claude Console (console.anthropic.com), API
+# Keys. Or leave it out and run `ant auth login` once instead. Each full run
+# costs a little (see NOTES.md, "Evals").
+ANTHROPIC_API_KEY=replace-with-your-claude-api-key
+# Optional: the model the evals ask (default claude-opus-5-5).
+# EVAL_MODEL=claude-opus-5-5
+EVAL_MCP_URL=https://learn-mcp-step-19.YOUR-SUBDOMAIN.workers.dev/mcp
+# A TEST account on that server (in a demo company), never a real person's
+# password. The evals sign in with it and get a READ-ONLY token.
+EVAL_EMAIL=evals@example.com
+EVAL_PASSWORD=replace-with-the-test-account-password
+# Only if that account is in several companies: the company to use.
+# EVAL_ORG_ID=
