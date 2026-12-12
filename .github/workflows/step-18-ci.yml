@@ -1,0 +1,180 @@
+# Step 18: CI/CD. Tests on every push, staging on main, evals as a gate,
+# production only after a person approves.
+#
+#   every push / PR touching step 18 ──► test (architecture check, type-check,
+#                                         every test incl. the cross-tenant
+#                                         suite, in a fresh Postgres)
+#   push to main ──► deploy-staging ──► cross-tenant suite on staging's Neon
+#                                       branch (if that secret is set)
+#                                   ──► evals against STAGING (gate: pass rate
+#                                       must not drop below 90%)
+#                                   ──► deploy-production: waits for a
+#                                       reviewer to approve (GitHub
+#                                       environment "production")
+#
+# Set up once (Settings of your fork; see NOTES.md, "CI/CD"):
+#   Secrets (Settings → Secrets and variables → Actions):
+#     CLOUDFLARE_API_TOKEN   token with "Edit Cloudflare Workers" (+ D1, Queues, Workflows read)
+#     CLOUDFLARE_ACCOUNT_ID
+#     ANTHROPIC_API_KEY      a key for evals only, in its own workspace, with a spend limit
+#     EVAL_EMAIL, EVAL_PASSWORD   the read-only eval account (step 17)
+#     STAGING_TEST_DATABASE_URL   optional: owner URL of staging's Neon branch (cross-tenant suite)
+#   Variables: EVAL_MCP_URL = https://learn-mcp-step-18-staging.<subdomain>.workers.dev/mcp
+#              EVAL_MODEL (optional; default claude-opus-5-5)
+#   Environments: "staging" (no rule) and "production" (Required reviewers: you).
+name: step-18 CI/CD
+
+on:
+  push:
+    paths: ["step-18-deploy-and-test/**", ".github/workflows/step-18-ci.yml"]
+  pull_request:
+    paths: ["step-18-deploy-and-test/**", ".github/workflows/step-18-ci.yml"]
+  # Run the whole pipeline again by hand (Actions → step-18 CI/CD → Run workflow).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two deploys of this step at once; a newer push waits for the older one.
+concurrency:
+  group: step-18-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: step-18-deploy-and-test
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: stockroom_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_owner" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway CI database values, not secrets.
+      TEST_DATABASE_URL: postgresql://ci_owner:ci_password@localhost:5432/stockroom_ci
+      DATABASE_URL: postgresql://ci_owner:ci_password@localhost:5432/stockroom_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Architecture check
+        run: bash scripts/check-architecture.sh
+      - name: Type-check
+        run: npm run typecheck
+      - name: Tests (Workers runtime, cross-tenant suite and environment checks included)
+        run: npm test
+
+  deploy-staging:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: https://learn-mcp-step-18-staging.naimal-mcp.workers.dev/mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Deploy to staging
+        run: npm run deploy:staging -- --message "CI ${{ github.sha }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  cross-tenant-staging:
+    # The cross-tenant suite against staging's own Neon branch (the
+    # checklist's "passes against staging before each production release").
+    # Skipped, with a note, until STAGING_TEST_DATABASE_URL is set.
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    env:
+      TEST_DATABASE_URL: ${{ secrets.STAGING_TEST_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+        if: env.TEST_DATABASE_URL != ''
+      - name: Cross-tenant suite on staging's Neon branch
+        if: env.TEST_DATABASE_URL != ''
+        run: npm run build:widgets && npx vitest run test/tenancy/cross-tenant.test.ts
+      - name: Not set up
+        if: env.TEST_DATABASE_URL == ''
+        run: echo "::warning::STAGING_TEST_DATABASE_URL is not set, so the cross-tenant suite ran only in the test job's Postgres."
+
+  evals-staging:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Evals against staging (gate)
+        # Costs about $1 a run with Opus (step 17 NOTES). Fails the pipeline,
+        # so production is never offered, if either part drops below 90%.
+        run: npm run evals:gate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_EMAIL: ${{ secrets.EVAL_EMAIL }}
+          EVAL_PASSWORD: ${{ secrets.EVAL_PASSWORD }}
+          EVAL_MCP_URL: ${{ vars.EVAL_MCP_URL }}
+          EVAL_MODEL: ${{ vars.EVAL_MODEL || 'claude-opus-5-5' }}
+      - name: Keep the eval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results-${{ github.sha }}
+          path: step-18-deploy-and-test/evals/results/
+          if-no-files-found: ignore
+
+  deploy-production:
+    needs: [evals-staging, cross-tenant-staging]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The "production" environment has a Required reviewer, so this job waits
+    # for a person to press Approve. That is the manual approval.
+    environment:
+      name: production
+      url: https://learn-mcp-step-18.naimal-mcp.workers.dev/mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Deploy to production
+        run: npm run deploy:production -- --message "CI ${{ github.sha }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
