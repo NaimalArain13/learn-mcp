@@ -70,7 +70,7 @@ Set up once in GitHub (my fork):
 
 Each push to `main` that touches step 18 runs the evals once (about $1 with Opus).
 
-CI result: (fill in: run number, commit, which jobs passed, screenshot `ci.png`)
+CI result (run on commit `fdf6f37`, push to `main`, 2026-12-12): `test` ✅ (322 tests, architecture check, type-check), `deploy-staging` ✅, `cross-tenant-staging` ✅ (skipped with a warning: no `STAGING_TEST_DATABASE_URL`), `evals-staging` ❌ **the gate blocked the release**: choice-only 26/30 = 87% (needs 90%), connector 9/9. So `deploy-production` was never offered for approval, which is exactly what the gate is for. Production stays on the version I deployed and rolled back to by hand (`a2a88ac6…`), the same code. I re-ran the failed job once (attempt 2, 2026-12-12 19:06 UTC): choice-only **25/30 = 83%**, connector 9/9, gate failed again. Misses in attempt 2: E13, E18, E28 (the model reads first: `get_report_status`, `get_company_settings`, `view_draft`, the same three as step 17), plus E22 (answered without a tool) and E26 (`view_draft` first). The model's choice varies between runs (27/30 in step 17, 26 and 25 now). After two failed attempts I decided not to spend more API credit (about $2.80 in total for these two runs). The fix belongs in the tool descriptions (E13, E18, E26, E28: say when to act directly instead of reading first), through the pipeline, not in lowering the bar. Results: the `eval-results-fdf6f37…` artifact of the run.
 
 ## Tests
 
