@@ -2,6 +2,12 @@
 
 **Live server:** `https://learn-mcp-step-08.naimal-mcp.workers.dev/mcp` 
 
+
+## Project defence
+
+Video: https://drive.google.com/file/d/1FEDuehlbjnr4O7PeYCxqILGoR492emn6/view?usp=sharing
+
+
 ## What this step adds
 
 - **Migration** `008_search_by_meaning.sql`**:** turns on pgvector and adds `policy_documents` and `policy_passages` (`org_id`, document, line, rule, `embedding vector(1024)`, and the model that made it), with row-level security enabled and forced like every other business table. Products get a stock code (`sku`), a one-sentence `description`, a `description_embedding vector(1024)` and a `search_words` column for search by words. A trigger clears a product's embedding whenever its description changes, so an old vector never describes new text.
