@@ -2,6 +2,12 @@
 
 **Live server:** `https://learn-mcp-step-10.naimal-mcp.workers.dev/mcp` (deployed 2026-12-06; works in Claude)
 
+
+## Project defence
+
+Video: https://drive.google.com/file/d/1g4Rm4Zr2dVwn52UPJJwkKDSxG65__mSA/view?usp=sharing
+
+
 ## What this step adds
 
 - **Two skills, served through the Skills extension** (`io.modelcontextprotocol/skills`, Beta), using MCP SDK v2's own `@modelcontextprotocol/server/ext/skills`:
